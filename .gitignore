@@ -55,3 +55,29 @@ create_pharmacare_structure.bat
 # ── Cache ─────────────────────────────────────────────────────────
 *.cache
 /storage/cache/*
+# Junk / temp files
+newtree.txt
+filetree.txt
+file.txt
+create_pharmacare_structure.bat
+
+# Debug files (never push these)
+/public/billing_debug.php
+/public/fix_main.php
+/public/test.php
+
+# Old backup files (keep only current versions)
+/public/assets/css/old/
+views/billing/old/
+views/layouts/OLD/
+app/Modules/Billing/BillingController_old.php
+app/Modules/Dashboard/DashboardController_old.php
+app/Modules/Drug/DrugController_lastworking.php
+app/Modules/Drug/DrugRepository_lastworking.php
+app/Core/Router_11.php
+app/Config/routes_lastwithout_supplier.php
+views/dashboard/index2.php
+views/dashboard/index3.php
+views/dashboard/index_1.php
+views/dashboard/dashboard_index\ \(2\).php
+views/drug/index_old.php
