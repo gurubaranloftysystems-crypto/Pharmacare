@@ -1,0 +1,46 @@
+{
+  "name": "PharmaCare",
+  "short_name": "PharmaCare",
+  "description": "Clinic Pharmacy Management System",
+  "start_url": "/pharmacy/medistore/",
+  "scope": "/pharmacy/medistore/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#1a6fc4",
+  "lang": "en",
+  "dir": "ltr",
+
+  "icons": [
+    {
+      "src": "/pharmacy/assets/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pharmacy/assets/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+
+  "shortcuts": [
+    {
+      "name": "Billing",
+      "short_name": "Billing",
+      "url": "/pharmacy/medistore/billing",
+      "icons": [{ "src": "/pharmacy/assets/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Drug Search",
+      "short_name": "Drugs",
+      "url": "/pharmacy/medistore/drugs",
+      "icons": [{ "src": "/pharmacy/assets/icons/icon-192x192.png", "sizes": "192x192" }]
+    }
+  ],
+
+  "categories": ["medical", "business"],
+  "prefer_related_applications": false
+}

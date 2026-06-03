@@ -1,0 +1,6 @@
+New-Item storage/logs/.gitkeep -Force
+New-Item storage/cache/.gitkeep -Force
+New-Item storage/sessions/.gitkeep -Force
+New-Item storage/exports/.gitkeep -Force
+New-Item storage/invoices/.gitkeep -Force
+New-Item public/uploads/.gitkeep -Force

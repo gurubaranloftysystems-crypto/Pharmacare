@@ -1,0 +1,72 @@
+Folder PATH listing for volume OS
+Volume serial number is CEDE-48F0
+C:.
++---app
+¦   +---API
+¦   ¦   +---v1
+¦   ¦       +---Controllers
+¦   ¦       +---Routes
+¦   ¦       +---Transformers
+¦   +---Config
+¦   +---Core
+¦   ¦   +---Exceptions
+¦   +---Helpers
+¦   +---Middleware
+¦   +---Modules
+¦   ¦   +---Admin
+¦   ¦   +---Auth
+¦   ¦   +---Billing
+¦   ¦   +---Compliance
+¦   ¦   +---Customer
+¦   ¦   +---Dashboard
+¦   ¦   +---Drug
+¦   ¦   +---Inventory
+¦   ¦   +---Notifications
+¦   ¦   +---Prescription
+¦   ¦   +---Purchase
+¦   ¦   +---Reports
+¦   ¦   +---Settings
+¦   ¦   +---Supplier
+¦   +---RBAC
+¦   +---Security
+¦   +---Services
+¦   +---Tenant
++---database
+¦   +---master
+¦   ¦   +---migrations
+¦   ¦   +---seeds
+¦   +---tenant
+¦       +---migrations
+¦       +---seeds
++---public
+¦   +---assets
+¦   ¦   +---css
+¦   ¦   ¦   +---old
+¦   ¦   +---fonts
+¦   ¦   +---img
+¦   ¦   +---js
+¦   ¦       +---offline
+¦   +---uploads
++---scripts
+¦   +---cron
++---storage
+¦   +---cache
+¦   +---exports
+¦   +---invoices
+¦   +---logs
+¦   +---sessions
++---tests
+¦   +---Integration
+¦   +---Unit
++---views
+    +---admin
+    ¦   +---roles
+    ¦   +---users
+    +---auth
+    +---billing
+    +---dashboard
+    +---drug
+    +---inventory
+    +---layouts
+    +---purchase
+    +---supplier

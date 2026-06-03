@@ -1,0 +1,40 @@
+# .htaccess
+
+Options -Indexes
+Options -MultiViews
+
+# ── Security headers ──────────────────────────────────────────────────────────
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options    "nosniff"
+    Header always set X-Frame-Options           "SAMEORIGIN"
+    Header always set X-XSS-Protection          "1; mode=block"
+    Header always set Referrer-Policy           "strict-origin-when-cross-origin"
+    Header always unset X-Powered-By
+</IfModule>
+
+# ── Rewrite engine ────────────────────────────────────────────────────────────
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Allow direct access to existing files and directories
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Route everything else to public/index.php
+    RewriteRule ^ public/index.php [L]
+</IfModule>
+
+# ── Deny access to sensitive files ───────────────────────────────────────────
+<FilesMatch "(^\.env|composer\.json|composer\.lock|bootstrap\.php)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# ── PHP settings (adjust per server) ─────────────────────────────────────────
+<IfModule mod_php.c>
+    php_flag  display_errors    Off
+    php_flag  log_errors        On
+    php_value error_log         storage/logs/php_errors.log
+</IfModule>

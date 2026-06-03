@@ -1,0 +1,57 @@
+# ── Environment & Secrets ─────────────────────────────────────────
+.env
+# .env.example is KEPT — teammates need it as a template
+
+# ── Dependencies ──────────────────────────────────────────────────
+/vendor/
+composer.lock
+
+# ── Storage (generated at runtime — not code) ─────────────────────
+/storage/logs/
+/storage/cache/
+/storage/sessions/
+/storage/exports/
+/storage/invoices/
+
+# ── User Uploads ──────────────────────────────────────────────────
+/public/uploads/*
+!/public/uploads/.htaccess
+
+# ── Logs ──────────────────────────────────────────────────────────
+*.log
+
+# ── Database migration lock files (keep the SQL, skip run logs) ───
+*.sqlite
+*.sql.lock
+
+# ── Test artifacts ────────────────────────────────────────────────
+/tests/coverage/
+*.test.result
+
+# ── Scripts output ────────────────────────────────────────────────
+/scripts/cron/*.log
+
+# ── OS files ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE files ─────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── Temp / junk files (I can see these in your root) ──────────────
+file.txt
+filetree.txt
+create_pharmacare_structure.bat
+/public/test.php
+
+# ── Old CSS versions (keep current, skip old) ─────────────────────
+/public/assets/css/old/
+
+# ── Cache ─────────────────────────────────────────────────────────
+*.cache
+/storage/cache/*
