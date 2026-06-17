@@ -835,15 +835,15 @@ class PurchaseRepository extends Repository
     public function getDrugLookup(string $search): array
     {
         return $this->fetchAll(
-            "SELECT nId, vBrandName, vGenericName,
+            "SELECT nId, vBrandName, vGenericName, vBarcode, vBarcodeType,
                     nMRP AS nMrp,
                     nGstPct, vHsnCode, nPurchaseRate
              FROM   tbl_drugs
              WHERE  nClinicId = ? AND nStatus = 1
-               AND  (vBrandName LIKE ? OR vGenericName LIKE ?)
-             ORDER  BY vBrandName ASC
+               AND  (vBrandName LIKE ? OR vGenericName LIKE ? OR vBarcode = ?)
+             ORDER  BY (vBarcode = ?) DESC, vBrandName ASC
              LIMIT  20",
-            [$this->tenantId, '%' . $search . '%', '%' . $search . '%']
+            [$this->tenantId, '%' . $search . '%', '%' . $search . '%', $search, $search]
         );
     }
 

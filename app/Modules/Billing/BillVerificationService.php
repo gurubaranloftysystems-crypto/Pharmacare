@@ -107,8 +107,8 @@ class BillVerificationService
                 );
             }
 
-            // Update bill state to VERIFIED
-            $this->billRepo->updateBillState($billId, 'VERIFIED');
+            // Update bill state to PAYMENT_READY (verified → ready for cashier)
+            $this->billRepo->updateBillState($billId, 'PAYMENT_READY');
             $this->billRepo->setVerificationStatus($billId, 'VERIFIED');
 
             // Approve in queue
@@ -177,8 +177,8 @@ class BillVerificationService
                 $severity = 'MEDIUM';
             }
 
-            // Update bill state: REJECTED → back to BILLING for correction
-            $this->billRepo->updateBillState($billId, 'BILLING');
+            // Update bill state: REJECTED → VERIFICATION_REJECTED so biller knows why  [FIX-2026-06-11]
+            $this->billRepo->updateBillState($billId, 'VERIFICATION_REJECTED');
             $this->billRepo->setVerificationStatus($billId, 'REJECTED');
 
             // Reject in queue

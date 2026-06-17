@@ -37,7 +37,9 @@ $router->register('GET', '/', 'AuthController', 'redirectToLogin', []);
 $router->register('GET',  '/',          'AuthController', 'redirectToLogin', ['tenant']);
 $router->register('GET',  '/login',  'AuthController', 'showLogin', ['tenant']);
 $router->register('POST', '/login',     'AuthController', 'login',           ['tenant']);
-$router->register('POST', '/logout',    'AuthController', 'logout',          ['tenant','auth']);
+$router->register('POST', '/logout',       'AuthController', 'logout',             ['tenant','auth']);
+$router->register('GET',  '/select-counter', 'AuthController', 'selectCounter',      ['tenant','auth']);
+$router->register('POST', '/select-counter', 'AuthController', 'postSelectCounter',  ['tenant','auth']);
 $router->register('GET',  '/dashboard', 'DashboardController', 'index',       ['tenant','auth']);
 
 
@@ -183,6 +185,27 @@ $router->register('POST', '/purchase/return/store',           'PurchaseControlle
 $router->register('POST', '/purchase/return/{id}/confirm',    'PurchaseController', 'returnConfirm',  ['tenant', 'auth', 'csrf']);
 $router->register('POST', '/purchase/return/{id}/cancel',     'PurchaseController', 'returnCancel',   ['tenant', 'auth', 'csrf']);
 $router->register('GET',  '/purchase/return/{id}/detail',     'PurchaseController', 'returnDetail',   ['tenant', 'auth']);
+
+// ═══════════════════════════════════════════════════════════════════
+// PM-08 · Expiry Control
+// ═══════════════════════════════════════════════════════════════════
+
+// Main dashboard
+$router->register('GET',  '/expiry',                   'ExpiryController', 'index',           ['tenant', 'auth']);
+
+// Reports
+$router->register('GET',  '/expiry/near-expiry',       'ExpiryController', 'nearExpiry',      ['tenant', 'auth']);
+$router->register('GET',  '/expiry/expired-stock',     'ExpiryController', 'expiredStock',    ['tenant', 'auth']);
+$router->register('GET',  '/expiry/action-log',        'ExpiryController', 'actionLog',       ['tenant', 'auth']);
+
+// Disposal form + action
+$router->register('GET',  '/expiry/disposal',          'ExpiryController', 'disposalForm',    ['tenant', 'auth']);
+$router->register('POST', '/expiry/action',            'ExpiryController', 'storeAction',     ['tenant', 'auth', 'csrf']);
+
+// AJAX endpoints
+$router->register('GET',  '/expiry/batch-detail',      'ExpiryController', 'batchDetail',     ['tenant', 'auth']);
+$router->register('GET',  '/expiry/dashboard-summary', 'ExpiryController', 'dashboardSummary',['tenant', 'auth']);
+$router->register('POST', '/expiry/run-cron',          'ExpiryController', 'runCron',         ['tenant', 'auth', 'csrf']);
 // ═══════════════════════════════════════════════════════════════════
 // PM-05 · Billing / POS — Web page + AJAX sub-routes
 // ═══════════════════════════════════════════════════════════════════
@@ -204,6 +227,15 @@ $router->register('POST', '/billing/addItem',           'BillingController', 'ad
 $router->register('POST', '/billing/holdBill',          'BillingController', 'hold',              ['tenant', 'auth']);
 $router->register('POST', '/billing/retrieveBill',      'BillingController', 'retrieve',          ['tenant', 'auth']);
 $router->register('POST', '/billing/sendToVerification','BillingController', 'sendToVerification',['tenant', 'auth']);
+$router->register('POST', '/billing/sendToPayment',     'BillingController', 'sendToPayment',     ['tenant', 'auth']);
+$router->register('POST', '/billing/deleteBill',        'BillingController', 'deleteBill',        ['tenant', 'auth']);
+$router->register('POST', '/billing/resyncItems',       'BillingController', 'resyncItems',       ['tenant', 'auth']);
+$router->register('POST', '/billing/updateCustomer',    'BillingController', 'updateCustomer',    ['tenant', 'auth']);
+$router->register('POST', '/billing/markReadyForDelivery',  'BillingController', 'markReadyForDelivery',  ['tenant', 'auth']);
+$router->register('POST', '/billing/collectPayment',    'BillingController', 'collectPayment',    ['tenant', 'auth']);
+$router->register('GET',  '/billing/paymentQueue',      'BillingController', 'paymentQueue',      ['tenant', 'auth']);
+$router->register('GET',  '/billing/paymentHistory',    'BillingController', 'paymentHistory',    ['tenant', 'auth']);
+$router->register('GET',  '/billing/printReceipt',      'BillingController', 'printReceipt',      ['tenant', 'auth']);
 $router->register('POST', '/billing/approveBill',       'BillingController', 'approveBill',       ['tenant', 'auth']);
 $router->register('POST', '/billing/rejectBill',        'BillingController', 'rejectBill',        ['tenant', 'auth']);
 $router->register('POST', '/billing/verifyDelivery',    'BillingController', 'verifyDelivery',    ['tenant', 'auth']);
@@ -211,13 +243,12 @@ $router->register('POST', '/billing/markDelivered',     'BillingController', 'ma
 $router->register('POST', '/billing/cancel',            'BillingController', 'cancel',            ['tenant', 'auth']);
 $router->register('POST', '/billing/rejectDelivery',    'BillingController', 'rejectDelivery',    ['tenant', 'auth']);
 $router->register('GET',  '/billing/drugs/search',      'BillingController', 'searchDrugs',       ['tenant', 'auth']);
-$router->register('GET',  '/billing/drugs/search',  'BillingController', 'searchDrugs',  ['tenant', 'auth']);
 // =======================================================================
 // PM-05 · Billing API Routes
 // =======================================================================
  
 // BILLING OPERATIONS
-$router->register('GET',    '/api/v1/billing/bills',                      'ApiApiBillingController', 'listBills',           ['tenant', 'api_auth']);
+$router->register('GET',    '/api/v1/billing/bills',                      'ApiBillingController', 'listBills',           ['tenant', 'api_auth']);
 $router->register('POST',   '/api/v1/billing/bills',                      'ApiBillingController',   'createBill',          ['tenant', 'api_auth']);
 $router->register('GET',    '/api/v1/billing/bills/{id}',                 'ApiBillingController',   'getBill',             ['tenant', 'api_auth']);
 $router->register('POST',   '/api/v1/billing/bills/{id}/hold',            'ApiBillingController',   'holdBill',            ['tenant', 'api_auth']);
@@ -327,9 +358,37 @@ $router->register('GET',    '/api/v1/inventory/expiry-summary',           'ApiIn
 // $router->register('GET',  '/prescriptions',            'PrescriptionController', 'index',        ['tenant', 'auth', 'rbac']);
 
 // -----------------------------------------------------------------------
-// PM-08 · Stock Management         — uncomment when module is generated
+// PM-08 · Expiry Control
 // -----------------------------------------------------------------------
-// $router->register('GET',  '/stock',                    'StockController',      'index',          ['tenant', 'auth', 'rbac']);
+$router->register('GET',  '/expiry',                   'ExpiryController', 'index',            ['tenant', 'auth']);
+$router->register('GET',  '/expiry/near-expiry',       'ExpiryController', 'nearExpiry',       ['tenant', 'auth']);
+$router->register('GET',  '/expiry/expired-stock',     'ExpiryController', 'expiredStock',     ['tenant', 'auth']);
+$router->register('GET',  '/expiry/disposal',          'ExpiryController', 'disposalForm',     ['tenant', 'auth']);
+$router->register('POST', '/expiry/action',            'ExpiryController', 'storeAction',      ['tenant', 'auth']);
+$router->register('GET',  '/expiry/action-log',        'ExpiryController', 'actionLog',        ['tenant', 'auth']);
+$router->register('GET',  '/expiry/batch-detail',      'ExpiryController', 'batchDetail',      ['tenant', 'auth']);
+$router->register('GET',  '/expiry/dashboard-summary', 'ExpiryController', 'dashboardSummary', ['tenant', 'auth']);
+$router->register('POST', '/expiry/run-cron',          'ExpiryController', 'runCron',          ['tenant', 'auth']);
+
+// ═══════════════════════════════════════════════════════════════════
+// PM-07 · Sales Returns
+// ═══════════════════════════════════════════════════════════════════
+
+// Web views
+$router->register('GET',  '/sales-return',                       'SalesReturnController', 'index',          ['tenant', 'auth']);
+$router->register('GET',  '/sales-return/create',                'SalesReturnController', 'create',         ['tenant', 'auth']);
+$router->register('POST', '/sales-return/store',                 'SalesReturnController', 'store',          ['tenant', 'auth', 'csrf']);
+
+// AJAX endpoints — must be before {id} wildcard routes
+$router->register('GET',  '/sales-return/bill-search',           'SalesReturnController', 'billSearch',     ['tenant', 'auth']);
+$router->register('GET',  '/sales-return/bill/{id}/items',       'SalesReturnController', 'billItems',      ['tenant', 'auth']);
+$router->register('GET',  '/sales-return/bill/{id}/eligibility', 'SalesReturnController', 'billEligibility',['tenant', 'auth']);
+
+// {id} wildcard routes — must be after all static routes
+$router->register('GET',  '/sales-return/{id}/detail',           'SalesReturnController', 'detail',         ['tenant', 'auth']);
+$router->register('GET',  '/sales-return/{id}/receipt',          'SalesReturnController', 'receipt',        ['tenant', 'auth']);
+$router->register('GET',  '/sales-return/{id}/json',             'SalesReturnController', 'returnDetail',   ['tenant', 'auth']);
+$router->register('POST', '/sales-return/{id}/cancel',           'SalesReturnController', 'cancel',         ['tenant', 'auth', 'csrf']);
 
 // -----------------------------------------------------------------------
 // PM-09 · Reports                  — uncomment when module is generated

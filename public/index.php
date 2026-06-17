@@ -12,5 +12,10 @@ define('ROOT_PATH',   dirname(__DIR__));
 define('APP_PATH',    ROOT_PATH . '/app');
 define('PUBLIC_PATH', __DIR__);
 
+$scheme  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$host    = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$script  = dirname($_SERVER['SCRIPT_NAME'] ?? '');
+define('BASE_URL', rtrim($scheme . '://' . $host . $script, '/'));
+
 // Test autoloader directly
 require ROOT_PATH . '/bootstrap.php';

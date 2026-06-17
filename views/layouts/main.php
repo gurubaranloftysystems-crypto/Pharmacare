@@ -31,33 +31,12 @@ $userName   = htmlspecialchars($userName, ENT_QUOTES);
 <!-- <link rel="manifest" href="/manifest.json"/> -->
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Instrument+Sans:wght@600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/pharmacy.css"/>
-<style>
-/* ── Submenu container ── */
-.ni-sub {
-  display: none;
-  flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 4px 14px;
-  padding: 3px 0;
-  border-left: 2px solid var(--bdl);
-  border-radius: 0 0 0 4px;
-}
-.ni-sub.open { display: flex; }
+<script>
+const BASE_URL    = '<?= $baseUrl ?>';
+const TENANT_SLUG = '<?= Config::get('TENANT_SLUG','') ?>';
+const CSRF_TOKEN  = '<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES) ?>';
+</script>
 
-/* ── Submenu items: same .ni base, indented, slightly muted ── */
-.ni-sub .ni {
-  padding-left: 14px;
-  font-size: 11.5px;
-  color: var(--tx3);
-}
-.ni-sub .ni:hover { color: var(--tx); background: var(--sur2); }
-.ni-sub .ni.on    { color: var(--ph); background: rgba(124,58,237,.07); }
-.ni-sub .ni.on::before { left: -2px; width: 2px; background: var(--ph); }
-
-/* ── Chevron: right when collapsed, down when open ── */
-.ni-exp .chev          { transform: rotate(-90deg); transition: transform .2s; }
-.ni-exp.sub-open .chev { transform: rotate(0deg); }
-</style>
 </head>
 <body>
 <div id="shell">
@@ -156,15 +135,17 @@ $userName   = htmlspecialchars($userName, ENT_QUOTES);
  
   <!-- ── SALES (with POS submenu) ── -->
   <div class="ns"><div class="nsl">Sales</div>
-    <a class="ni <?= $module==='billing'?'on':'' ?> ni-exp <?= $module==='billing'?'sub-open':'' ?>" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing" onclick="toggleSub(this);return false;"><span class="nico">🛒</span><span class="nlbl">POS / Billing</span><span class="chev">▾</span></a>
+   <a class="ni <?= $module==='billing'?'on':'' ?> ni-exp <?= $module==='billing'?'sub-open':'' ?>" href="#" onclick="toggleSub(this);return false;"><span class="nico">🛒</span><span class="nlbl">POS / Billing</span><span class="chev">▾</span></a>
     <div class="ni-sub <?= $module==='billing' ? 'open' : '' ?>">
-      <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing"><span class="nico">📄</span><span class="nlbl">New Bill</span></a>
-      <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing?view=held"><span class="nico">⏸️</span><span class="nlbl">Held Bills</span><span class="nbdg">5</span></a>
-      <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing?view=verify"><span class="nico">🔍</span><span class="nlbl">Verification Queue</span><span class="nbdg">3</span></a>
-      <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing?view=delivery"><span class="nico">📤</span><span class="nlbl">Delivery Counter</span><span class="nbdg">4</span></a>
-      <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing?view=cancel"><span class="nico">❌</span><span class="nlbl">Cancellations</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('dashboard');return false;"><span class="nico">📊</span><span class="nlbl">Dashboard</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('pos');return false;"><span class="nico">📄</span><span class="nlbl">New Bill</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('hold');return false;"><span class="nico">⏸️</span><span class="nlbl">Held Bills</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('verify');return false;"><span class="nico">🔍</span><span class="nlbl">Verification Queue</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('payment');return false;"><span class="nico">💰</span><span class="nlbl">Payment Collection</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('delivery');return false;"><span class="nico">📤</span><span class="nlbl">Delivery Counter</span></a>
+      <a class="ni-c" href="#" onclick="billingNav('cancel');return false;"><span class="nico">❌</span><span class="nlbl">Cancellations</span></a>
     </div>
-    <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/billing?view=history"><span class="nico">🧾</span><span class="nlbl">Sales History</span></a>
+	<a class="ni" href="#" onclick="billingNav('bills');return false;"><span class="nico">🧾</span><span class="nlbl">Sales History</span></a>
     <a class="ni" href="#"><span class="nico">↩️</span><span class="nlbl">Returns</span></a>
   </div>
  
@@ -172,7 +153,7 @@ $userName   = htmlspecialchars($userName, ENT_QUOTES);
   <div class="ns"><div class="nsl">Inventory</div>
     <a class="ni <?= $module==='drug'?'on':'' ?>" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/drug"><span class="nico">💊</span><span class="nlbl">Drug Master</span></a>
     <a class="ni <?= $module==='inventory'?'on':'' ?>" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/inventory"><span class="nico">📦</span><span class="nlbl">Stock / Batches</span><span class="nbdgw">7 low</span></a>
-    <a class="ni" href="#"><span class="nico">⏰</span><span class="nlbl">Expiry Control</span><span class="nbdg">12</span></a>
+    <a class="ni" href="<?= $baseUrl ?>/expiry"><span class="nico">⏰</span><span class="nlbl">Expiry Control</span><span class="nbdg">12</span></a>
     <a class="ni" href="<?= $baseUrl ?>/pharmacy/<?= $_SESSION['tenant_slug'] ?? '' ?>/inventory?filter=all"><span class="nico">🔄</span><span class="nlbl">Stock Transfer</span></a>
   </div>
  
@@ -231,10 +212,44 @@ $userName   = htmlspecialchars($userName, ENT_QUOTES);
     </div><!-- /#dock -->
 
 <!-- Runtime constants -->
+
 <script>
-const BASE_URL    = '<?= $baseUrl ?>';
-const TENANT_SLUG = '<?= Config::get('TENANT_SLUG','') ?>';
-const CSRF_TOKEN  = '<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES) ?>';
+function toggleSub(el) {
+  var sub = el.nextElementSibling;
+  if (!sub || !sub.classList.contains('ni-sub')) return;
+  var isOpen = sub.classList.contains('open');
+  if (isOpen) {
+    sub.classList.remove('open');
+    el.classList.remove('sub-open');
+  } else {
+    sub.classList.add('open');
+    el.classList.add('sub-open');
+  }
+}
+
+function billingNav(screen) {
+  var slug = TENANT_SLUG || '';
+  var base = BASE_URL || '';
+var viewMap = {
+    pos: '?view=pos', dashboard: '?view=dashboard', hold: '?view=held',
+    verify: '?view=verify', payment: '?view=payment',
+    delivery: '?view=delivery', cancel: '?view=cancel', bills: '?view=history'
+  };
+  var qs = viewMap[screen] !== undefined ? viewMap[screen] : ('?view=' + screen);
+  var target = base + '/pharmacy/' + slug + '/billing' + qs;
+
+  if (typeof window.showScreen === 'function') {
+    if (screen === 'pos') {
+      if (typeof window.startNewBill === 'function') {
+        window.startNewBill(document.getElementById('tab-pos'));
+      }
+    } else {
+      window.showScreen(screen, document.getElementById('tab-' + screen));
+    }
+    return;
+  }
+  window.location.href = target;
+}
 </script>
 
     <!-- ── PAGE CONTENT ─────────────────────────────────────────────── -->
@@ -400,7 +415,7 @@ D.snap('left');
 
 // PWA service worker
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.register('/pharmacare/public/sw.js').catch(() => {});
 }
  // Submenu toggle — class driven only, no inline style conflicts
  function toggleSub(el) {
@@ -410,6 +425,40 @@ if ('serviceWorker' in navigator) {
   sub.classList.toggle('open', opening);
   el.classList.toggle('sub-open', opening);
 }
+
+function billingNav(screen) {
+  var slug = typeof TENANT_SLUG !== 'undefined' ? TENANT_SLUG : '';
+  var base = typeof BASE_URL    !== 'undefined' ? BASE_URL    : '';
+  var viewMap = {
+    pos:      '?view=pos',
+    dashboard:'?view=dashboard',
+    hold:     '?view=held',
+    verify:   '?view=verify',
+    payment:  '?view=payment',
+    delivery: '?view=delivery',
+    cancel:   '?view=cancel',
+    bills:    '?view=history'
+  };
+  var qs = viewMap[screen] !== undefined ? viewMap[screen] : ('?view=' + screen);
+
+  // Already on billing page — switch screen without reload
+  if (typeof window.showScreen === 'function') {
+    if (screen === 'pos') {
+      if (typeof window.startNewBill === 'function') {
+        window.startNewBill(document.getElementById('tab-pos'));
+      } else {
+        window.showScreen('pos', document.getElementById('tab-pos'));
+      }
+    } else {
+      window.showScreen(screen, document.getElementById('tab-' + screen));
+    }
+    return;
+  }
+
+  // On a different page — navigate to billing with ?view= param
+  window.location.href = base + '/pharmacy/' + slug + '/billing' + qs;
+}
+
 </script>
 </body>
 </html>

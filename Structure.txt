@@ -1,0 +1,394 @@
+Folder PATH listing
+Volume serial number is 586B-9962
+C:.
+|   .env
+|   .env.example
+|   .gitignore
+|   .gitkeep
+|   .htaccess
+|   bootstrap.php
+|   composer.json
+|   create_pharmacare_structure.bat
+|   file.txt
+|   filetree.txt
+|   newtree.txt
+|   README.md
+|   Structure.txt
+|   
++---.vscode
+|       settings.json
+|       
++---app
+|   +---API
+|   |   |   ApiResponse.php
+|   |   |   
+|   |   \---v1
+|   |       +---Controllers
+|   |       |       ApiAuthController.php
+|   |       |       ApiBillingController.php
+|   |       |       ApiCustomerController.php
+|   |       |       ApiDrugController.php
+|   |       |       ApiInventoryController.php
+|   |       |       ApiPatientController.php
+|   |       |       ApiPrescriptionController.php
+|   |       |       ApiStockController.php
+|   |       |       
+|   |       +---Routes
+|   |       |       api.php
+|   |       |       
+|   |       \---Transformers
+|   |               BillTransformer.php
+|   |               PatientTransformer.php
+|   |               PrescriptionTransformer.php
+|   |               
+|   +---Config
+|   |       App.php
+|   |       routes.php
+|   |       routes_lastwithout_supplier.php
+|   |       
+|   +---Core
+|   |   |   Application.php
+|   |   |   Config.php
+|   |   |   Controller.php
+|   |   |   Database.php
+|   |   |   Model.php
+|   |   |   Repository.php
+|   |   |   Request.php
+|   |   |   Response.php
+|   |   |   Router.php
+|   |   |   Router_11.php
+|   |   |   
+|   |   \---Exceptions
+|   |           ForbiddenException.php
+|   |           HttpException.php
+|   |           NotFoundException.php
+|   |           
+|   +---Helpers
+|   |       BarcodeHelper.php
+|   |       CurrencyHelper.php
+|   |       DateHelper.php
+|   |       Sanitizer.php
+|   |       
+|   +---Middleware
+|   |       AuthMiddleware.php
+|   |       TenantMiddleware.php
+|   |       
+|   +---Modules
+|   |   +---Admin
+|   |   |       RoleController.php
+|   |   |       UserController.php
+|   |   |       
+|   |   +---Auth
+|   |   |       AuthController.php
+|   |   |       AuthService.php
+|   |   |       
+|   |   +---Billing
+|   |   |       Bill.php
+|   |   |       BillCancellation.php
+|   |   |       BillDeliveryLog.php
+|   |   |       BillDeliveryRepository.php
+|   |   |       BillDeliveryService.php
+|   |   |       BillingController.php
+|   |   |       BillingController_old.php
+|   |   |       BillingRepository.php
+|   |   |       BillingService.php
+|   |   |       BillItem.php
+|   |   |       BillItemRepository.php
+|   |   |       BillLock.php
+|   |   |       BillLockRepository.php
+|   |   |       BillLockService.php
+|   |   |       BillPayment.php
+|   |   |       BillVerificationQueue.php
+|   |   |       BillVerificationRepository.php
+|   |   |       BillVerificationService.php
+|   |   |       Customer.php
+|   |   |       InvoiceGenerator.php
+|   |   |       POSController.php
+|   |   |       ReturnService.php
+|   |   |       SaleItemModel.php
+|   |   |       SaleModel.php
+|   |   |       
+|   |   +---Compliance
+|   |   |       DrugLogModel.php
+|   |   |       ScheduleHController.php
+|   |   |       ScheduleHRepository.php
+|   |   |       ScheduleHService.php
+|   |   |       
+|   |   +---Customer
+|   |   +---Dashboard
+|   |   |       DashboardController.php
+|   |   |       DashboardController_old.php
+|   |   |       DashboardRepository.php
+|   |   |       DashboardService.php
+|   |   |       
+|   |   +---Drug
+|   |   |       Drug.php
+|   |   |       DrugController.php
+|   |   |       DrugController_lastworking.php
+|   |   |       DrugRepository.php
+|   |   |       DrugRepository_lastworking.php
+|   |   |       DrugService.php
+|   |   |       
+|   |   +---Expiry
+|   |   |       ExpiryActionModel.php
+|   |   |       ExpiryAlertService.php
+|   |   |       ExpiryController.php
+|   |   |       ExpiryRepository.php
+|   |   |       
+|   |   +---Inventory
+|   |   |       BatchModel.php
+|   |   |       ExpiryAlertService.php
+|   |   |       InventoryController.php
+|   |   |       InventoryRepository.php
+|   |   |       InventoryService.php
+|   |   |       StockLedgerModel.php
+|   |   |       
+|   |   +---Notifications
+|   |   |       NotificationController.php
+|   |   |       NotificationQueue.php
+|   |   |       WhatsAppService.php
+|   |   |       
+|   |   +---Prescription
+|   |   |       PrescriptionController.php
+|   |   |       PrescriptionModel.php
+|   |   |       PrescriptionRepository.php
+|   |   |       PrescriptionService.php
+|   |   |       
+|   |   +---Purchase
+|   |   |       Purchase.php
+|   |   |       PurchaseController.php
+|   |   |       PurchaseRepository.php
+|   |   |       PurchaseService.php
+|   |   |       
+|   |   +---Reports
+|   |   |       ExportService.php
+|   |   |       ProfitReportService.php
+|   |   |       ReportController.php
+|   |   |       SalesReportService.php
+|   |   |       StockReportService.php
+|   |   |       
+|   |   +---Settings
+|   |   |       ClinicSettingsModel.php
+|   |   |       FeatureFlagService.php
+|   |   |       SettingsController.php
+|   |   |       
+|   |   \---Supplier
+|   |           Supplier.php
+|   |           SupplierController.php
+|   |           SupplierRepository.php
+|   |           SupplierService.php
+|   |           
+|   +---RBAC
+|   |       Permissions.php
+|   |       RBAC.php
+|   |       RBACService.php
+|   |       
+|   +---Security
+|   |       JWTHandler.php
+|   |       PasswordHasher.php
+|   |       SessionGuard.php
+|   |       TokenGuard.php
+|   |       
+|   +---Services
+|   |       AuditLogService.php
+|   |       CacheService.php
+|   |       ERPSyncService.php
+|   |       QueueService.php
+|   |       SmsService.php
+|   |       
+|   \---Tenant
+|           TenantConfig.php
+|           TenantManager.php
+|           TenantRepository.php
+|           TenantResolver.php
+|           
++---database
+|   +---master
+|   |   +---migrations
+|   |   |       001_create_tenants.sql
+|   |   |       
+|   |   \---seeds
+|   |           TenantSeeder.php
+|   |           
+|   \---tenant
+|       +---migrations
+|       |       001_drug_master.sql
+|       |       002_suppliers.sql
+|       |       003_batches_stock.sql
+|       |       004_purchases.sql
+|       |       005_sales_billing.sql
+|       |       006_prescriptions.sql
+|       |       007_schedule_h_log.sql
+|       |       008_audit_logs.sql
+|       |       009_roles_permissions.sql
+|       |       010_users.sql
+|       |       011_notifications.sql
+|       |       
+|       \---seeds
+|               DrugMasterSeeder.php
+|               RoleSeeder.php
+|               SettingsSeeder.php
+|               
++---public
+|   |   .htaccess
+|   |   billing_debug.php
+|   |   fix_main.php
+|   |   index.php
+|   |   manifest.json
+|   |   sw.js
+|   |   test.php
+|   |   
+|   +---assets
+|   |   +---css
+|   |   |   |   app.css
+|   |   |   |   pharmacy.css
+|   |   |   |   
+|   |   |   \---old
+|   |   |           pharmacy - Copy.css
+|   |   |           pharmacy(8).css
+|   |   |           pharmacy.css
+|   |   |           pharmacy1.css
+|   |   |           pharmacy8.css
+|   |   |           pharmacy_before_supplierfix.css
+|   |   |           pharmacy_Old.css
+|   |   |           pharmacy_v2.css
+|   |   |           pharmacy_v3.css
+|   |   |           pharmacy_v4.css
+|   |   |           
+|   |   +---fonts
+|   |   +---img
+|   |   \---js
+|   |       |   api.js
+|   |       |   app.js
+|   |       |   inventory.js
+|   |       |   pos.js
+|   |       |   
+|   |       \---offline
+|   |               OfflineDB.js
+|   |               
+|   \---uploads
+|           .htaccess
+|           
++---scripts
+|   |   create_tenant.php
+|   |   migrate.php
+|   |   seed.php
+|   |   
+|   \---cron
+|           erp_sync_push.php
+|           expiry_check.php
+|           low_stock_alert.php
+|           
++---storage
+|   +---cache
+|   +---exports
+|   +---invoices
+|   +---logs
+|   |       app.log
+|   |       audit.log
+|   |       
+|   \---sessions
+|           sess_6c0otmhalakq8vovsvhct6qcud
+|           sess_ea7rv4h3mj1tqa131k1uefkhhr
+|           sess_nk0narhuq6cs8n536ng7a4pbaj
+|           
++---tests
+|   |   bootstrap.php
+|   |   
+|   +---Integration
+|   |       ApiPrescriptionTest.php
+|   |       TenantResolverTest.php
+|   |       
+|   \---Unit
+|           BillingServiceTest.php
+|           InventoryServiceTest.php
+|           RBACServiceTest.php
+|           
+\---views
+    +---admin
+    |   +---roles
+    |   |       index.php
+    |   |       permissions.php
+    |   |       
+    |   \---users
+    |           create.php
+    |           edit.php
+    |           index.php
+    |           
+    +---auth
+    |       login.php
+    |       
+    +---billing
+    |   |   create.php
+    |   |   delivery_verification.php
+    |   |   hold_retrieve.php
+    |   |   index.php
+    |   |   verification_queue.php
+    |   |   view.php
+    |   |   
+    |   \---old
+    |           index_1.php
+    |           index_2.php
+    |           index_lastworkingcopy.php
+    |           index_old.php
+    |           index_working1.php
+    |           okdindex.php
+    |           
+    +---dashboard
+    |       dashboard_index (2).php
+    |       index.php
+    |       index2.php
+    |       index3.php
+    |       index_1.php
+    |       
+    +---drug
+    |       create.php
+    |       edit.php
+    |       index.php
+    |       index_old.php
+    |       view.php
+    |       
+    +---expiry
+    |       action_log.php
+    |       disposal_form.php
+    |       expired_stock.php
+    |       index.php
+    |       near_expiry.php
+    |       
+    +---inventory
+    |       index.php
+    |       view.php
+    |       
+    +---layouts
+    |   |   main.php
+    |   |   
+    |   \---OLD
+    |           main1.php
+    |           main2.php
+    |           main_20260526.php
+    |           main_lastworking.php
+    |           main_lastworkingcopy1.php
+    |           main_notworking.php
+    |           main_notworking1.php
+    |           main_old.php
+    |           main_withinventory.php
+    |           
+    +---purchase
+    |       grn_form.php
+    |       grn_view.php
+    |       index.php
+    |       invoices.php
+    |       po_form.php
+    |       po_list.php
+    |       po_view.php
+    |       returns.php
+    |       return_form.php
+    |       
+    \---supplier
+            create.php
+            detail.php
+            edit.php
+            form.php
+            index.php
+            view.php
+            

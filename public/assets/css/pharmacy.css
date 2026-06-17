@@ -204,6 +204,37 @@ html, body {
 .nbdgw  { font-size: 9px; font-weight: 700; background: var(--warnb); color: var(--warn);
           padding: 1px 5px; border-radius: 7px; flex-shrink: 0; }
 
+/* ── Submenu container ── */
+.ni-sub {
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 4px 14px;
+  padding: 3px 0;
+  border-left: 2px solid var(--bdl);
+  border-radius: 0 0 0 4px;
+}
+.ni-sub.open { display: flex; }
+
+/* ── Submenu items: same .ni base, indented, slightly muted ── */
+.ni-sub .ni {
+  padding-left: 14px;
+  font-size: 11.5px;
+  color: var(--tx3);
+}
+.ni-sub .ni:hover { color: var(--tx); background: var(--sur2); }
+.ni-sub .ni.on    { color: var(--ph); background: rgba(124,58,237,.07); }
+.ni-sub .ni.on::before { left: -2px; width: 2px; background: var(--ph); }
+.ni-c { display:flex; align-items:center; gap:8px; padding:6px 10px 6px 14px;
+         border-radius:7px; cursor:pointer; font-size:11.5px; color:var(--tx3);
+         text-decoration:none; transition:background .12s, color .12s; }
+.ni-c:hover { color:var(--tx); background:var(--sur2); }
+.ni-c.on    { color:var(--ph); background:rgba(124,58,237,.07); }
+
+/* ── Chevron: right when collapsed, down when open ── */
+.ni-exp .chev          { transform: rotate(-90deg); transition: transform .2s; }
+.ni-exp.sub-open .chev { transform: rotate(0deg); }
+
 /* ── Snap guides ────────────────────────────────────────────────────── */
 .sg     { position: absolute; z-index: 90; pointer-events: none; opacity: 0;
           border: 2px dashed var(--p); background: rgba(45,95,166,.06);
@@ -263,8 +294,11 @@ html, body {
   .btbl td:last-child { border-bottom: none; }
   .btbl td::before { content: attr(data-label); font-weight: 700; color: var(--tx3);
                      font-size: 9.5px; text-transform: uppercase; margin-right: 8px; flex-shrink: 0; }
-  .btbl td.td-center, .btbl td.td-num { justify-content: flex-end; }
-  .btbl td.td-center::before, .btbl td.td-num::before { display: none; }
+  .btbl td { justify-content: flex-start; gap: 8px; }
+  .btbl td > * { margin-left: auto; }
+  .btbl td::before + * { margin-left: 0; }
+  .btbl td.td-center, .btbl td.td-num { justify-content: space-between; }
+  .btbl td.td-mob-hide { display: none; }
 }
 
 /* ── Badges ─────────────────────────────────────────────────────────── */
@@ -297,6 +331,12 @@ html, body {
 .btnok:hover { background: #085e43; }
 .btnw   { background: var(--warnb); color: var(--warn); border: 1px solid #FDE68A; }
 .btnw:hover { background: #FDE68A; }
+.btnd   { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
+.btnd:hover { background: #FECACA; }
+.btn-success { background: var(--ok); color: #fff; padding: 7px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; width: 100%; }
+.btn-success:hover { background: #085e43; }
+.btn-danger  { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; padding: 7px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; width: 100%; }
+.btn-danger:hover  { background: #FECACA; }
 .btng   { background: var(--okb); color: var(--ok); border: 1px solid #6EE7B7; }
 .btng:hover { background: #6EE7B7; }
 .btn-full { width: 100%; justify-content: center; }
@@ -467,8 +507,6 @@ textarea.fi { resize: vertical; min-height: 60px; }
    ══════════════════════════════════════════════════════════════════ */
 
 /* ── Alert strip (top KPI alert row) ────────────────────────────────── */
-/* overflow-x:auto collapses height to ~28px in a flex column parent.   */
-/* Fix: explicit min-height on strip + clip only via inner scroll wrapper */
 .astrip { display: block; white-space: nowrap;
           overflow-x: auto; overflow-y: visible;
           min-height: 82px; padding: 4px 0 6px;
@@ -563,6 +601,7 @@ textarea.fi { resize: vertical; min-height: 60px; }
 @media (display-mode: standalone) {
   #top { padding-top: env(safe-area-inset-top); }
 }
+
 /* ══════════════════════════════════════════════════════════════════
    LOGIN PAGE OVERRIDES
    ══════════════════════════════════════════════════════════════════ */
@@ -653,7 +692,6 @@ body.login-page {
 
 /* ══════════════════════════════════════════════════════════════════
    PM-04 INVENTORY MODULE — patch for pharmacy.css
-   Append to end of public/assets/css/pharmacy.css (after line 645)
    ══════════════════════════════════════════════════════════════════ */
 
 /* ── Value summary bar ──────────────────────────────────────────── */
@@ -665,7 +703,8 @@ body.login-page {
                text-transform:uppercase; letter-spacing:.5px; margin-bottom:4px; }
 .vival       { font-family:'Instrument Sans',sans-serif; font-size:18px;
                font-weight:700; color:var(--tx); }
-.visub       { font-size:10px; color:var(--tx3); margin-top:2px; }
+.visub { font-size:10px; color:var(--tx3); margin-top:2px;
+         white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 /* ── Right panel collapsible headers ───────────────────────────── */
 .rphd        { display:flex; align-items:center; gap:7px; padding:10px 13px;
@@ -750,7 +789,6 @@ body.login-page {
 .ebdg.expired{ background:var(--errb);  color:var(--err); }
 
 /* ── Table row colour states (match prototype exactly) ──────────── */
-/* override any existing .btbl tbody tr rules */
 .btbl tbody tr.row-ok              { background:var(--sur); }
 .btbl tbody tr.row-ok:hover td     { background:var(--sur2); }
 .btbl tbody tr.row-low             { background:#fffcf5; }
@@ -792,7 +830,7 @@ body.login-page {
 /* ── Value Summary Bar fix ── */
 .vbar-wrap {
     overflow: visible !important;
-    padding-top: 4px;          /* breathing room so top labels aren't clipped */
+    padding-top: 4px;
 }
 
 .vbar {
@@ -801,13 +839,13 @@ body.login-page {
     border: 1px solid var(--bdl);
     box-shadow: 0 1px 3px rgba(24,36,58,.05);
     display: flex;
-    overflow: visible;          /* NOT hidden */
+    overflow: visible;
     min-height: 62px;
 }
 
 .vi {
     flex: 1;
-    padding: 14px 18px 16px;    /* was 10px/14px — give the 3-line stack room */
+    padding: 14px 18px 16px;
     border-right: 1px solid var(--bdl);
     min-width: 0;
     overflow: visible;
@@ -825,7 +863,7 @@ body.login-page {
     color: var(--txt-muted);
     white-space: nowrap;
     margin-bottom: 3px;
-    display: block;             /* ensure it's not collapsed */
+    display: block;
 }
 
 .vi-val {
@@ -836,9 +874,7 @@ body.login-page {
 }
 
 
-/* ── Responsive: stack on mobile ────────────────────────────────── */
 /* ── PM-04 Inventory — always-fit responsive grid ───────────────── */
-/* Right panel never overflows — shrinks gracefully */
 .mgrid  { grid-template-columns: 1fr minmax(0, 240px); width: 100%; }
 .rp     { min-width: 0; overflow: hidden; }
 .inv-qbl, .rpttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -851,7 +887,7 @@ body.login-page {
 /* 1100px (≈ 90% zoom with dock) — right panel shrinks to 180px */
 @media (max-width: 1100px) {
   .mgrid { grid-template-columns: 1fr minmax(0, 180px); }
-  .inv-qbs { display: none; }        /* hide subtitle text to save space */
+  .inv-qbs { display: none; }
 }
 
 /* 960px (≈ 100% zoom with dock open) — right panel moves below as 2-col row */
@@ -882,6 +918,7 @@ body.login-page {
 /* Ensure rpbd respects both class and inline style */
 .rpbd        { display: none; padding: 10px 13px; }
 .rpbd.open   { display: block !important; }
+
 /* ═══════════════════════════════════════════════════════════════════════════
    PM-03 Purchase Management — Mode tab switcher + Add buttons
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -990,10 +1027,9 @@ body.login-page {
     color:var(--pd);
     border-color:var(--pd);
 }
+
 /* ══════════════════════════════════════════════════════════════════
    PM-03 FORM LAYOUT — grn_form / po_form / return_form
-   Responsive two-column grid that works on all laptop resolutions.
-   Dock is ~236px open / ~40px closed — breakpoints account for that.
    ══════════════════════════════════════════════════════════════════ */
 .pm-form-grid {
   display: grid;
@@ -1038,3 +1074,109 @@ body.login-page {
     font-size: 11px;
   }
 }
+
+/* ==========================================================================
+   PM-08 · Expiry Control — shared classes
+   ========================================================================== */
+
+/* ── Expiry tab bar ───────────────────────────────────────────────────────── */
+.exp-tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--bdl);
+  background: var(--sur2);
+  gap: 2px;
+  padding: 0 10px;
+  flex-wrap: wrap;
+}
+.exp-tab {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--tx3);
+  border-bottom: 2px solid transparent;
+  transition: all .15s;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  user-select: none;
+}
+.exp-tab:hover  { color: var(--tx2); }
+.exp-tab.on     { color: var(--ph); border-bottom-color: var(--ph); }
+.exp-tab-bdg    { font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 20px; }
+
+/* ── Tier badges ──────────────────────────────────────────────────────────── */
+.tier     { font-size: 9px; font-weight: 700; padding: 2px 7px;
+            border-radius: 20px; white-space: nowrap; display: inline-block; }
+.tier-exp { background: var(--errb);    color: var(--err); }
+.tier-30  { background: #FCEAEB;        color: #C0353A; }
+.tier-60  { background: var(--orangeb); color: var(--orange); }
+.tier-90  { background: var(--amberb);  color: var(--amber); }
+
+/* ── Days-remaining text ──────────────────────────────────────────────────── */
+.days     { font-family: monospace; font-size: 11px; font-weight: 700; }
+.days.exp { color: var(--err); }
+.days.d30 { color: var(--orange); }
+.days.d60 { color: var(--amber); }
+.days.d90 { color: var(--tx3); }
+
+/* ── Drug name / generic sub-line ────────────────────────────────────────── */
+.dnm  { font-weight: 600; color: var(--tx); font-size: 12px; }
+.dgen { font-size: 10px; color: var(--tx3); }
+
+/* ── Inline flags (Narcotic / Cold Chain / Low Stock) ─────────────────────── */
+.flag      { font-size: 9px; font-weight: 700; padding: 1px 5px;
+             border-radius: 5px; border: 1px solid; margin-left: 3px;
+             display: inline-block; }
+.flag-narc { background: var(--errb);  color: var(--err);  border-color: #F5C6C7; }
+.flag-cold { background: var(--infb);  color: var(--inf);  border-color: #C4DCEF; }
+.flag-low  { background: var(--warnb); color: var(--warn); border-color: #F0DABC; }
+
+/* ── Expiry table row colours ─────────────────────────────────────────────── */
+.btbl tbody tr.row-exp          { background: #fff5f5; }
+.btbl tbody tr.row-exp:hover td { background: #fdeaea; }
+.btbl tbody tr.row-red          { background: #fff8f2; }
+.btbl tbody tr.row-red:hover td { background: #fff0e6; }
+.btbl tbody tr.row-amber        { background: #fffdf0; }
+.btbl tbody tr.row-amber:hover td { background: #fff8e0; }
+
+/* ── Expiry action row buttons ───────────────────────────────────────────── */
+.abtn      { font-size:10px; font-weight:700; padding:3px 9px; border-radius:6px;
+             border:none; cursor:pointer; white-space:nowrap; transition:all .12s; }
+.abtn-disp { background:var(--errb);  color:var(--err);  }
+.abtn-disp:hover { background:var(--err);  color:#fff; }
+.abtn-ret  { background:var(--infb);  color:var(--inf);  }
+.abtn-ret:hover  { background:var(--inf);  color:#fff; }
+.abtn-qua  { background:var(--warnb); color:var(--warn); }
+.abtn-qua:hover  { background:var(--warn); color:#fff; }
+
+/* ── PM-07 Sales Returns ─────────────────────────────────────────────────── */
+.stock-path-restock {
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;
+    background:var(--okb);color:var(--ok);
+}
+.stock-path-wastage {
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;
+    background:var(--errb);color:var(--err);
+}
+.rphd {
+    display:flex;align-items:center;gap:7px;padding:9px 13px;
+    border-bottom:1px solid var(--bdl);cursor:pointer;user-select:none;
+    font-size:11.5px;font-weight:700;
+}
+.rphd:hover { background:var(--sur2); }
+.rpttl { flex:1; font-family:'Instrument Sans'; font-size:12px; font-weight:700; }
+.rpbd { display:none; padding:8px 10px; }
+.rpbd.open { display:block; }
+.cond-sealed  { font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--okb);color:var(--ok); }
+.cond-usable  { font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--infb);color:var(--inf); }
+.cond-damaged { font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--warnb);color:var(--warn); }
+.cond-expired { font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--errb);color:var(--err); }
+.rmbdg        { font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;border:1px solid;white-space:nowrap; }
+.rmbdg-cash   { background:#E8F8F3;color:#0E7B5A;border-color:#B0E8D4; }
+.rmbdg-card   { background:var(--infb);color:var(--inf);border-color:#C4DCEF; }
+.rmbdg-upi    { background:var(--phb);color:var(--ph);border-color:#DDD6FE; }
+.rmbdg-credit { background:var(--warnb);color:var(--warn);border-color:#F0DABC; }

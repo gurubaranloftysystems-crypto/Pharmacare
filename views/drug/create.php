@@ -121,6 +121,29 @@ ob_start();
       </div>
     </div>
 
+    <!-- Row 1b: Barcode / GTIN (scan with a barcode reader, or type manually) -->
+    <div class="frow fg">
+      <div class="fg-0">
+        <label class="fl" for="vBarcode">Barcode / GTIN</label>
+        <input type="text" id="vBarcode" name="vBarcode" class="fi"
+               maxlength="64" placeholder="Scan with barcode reader or type the code"
+               autocomplete="off">
+        <div class="fi-hint">Scan the pack's barcode (1D EAN/UPC) or 2D GS1 DataMatrix — the GTIN portion is captured here and used to find this drug instantly at billing/purchase.</div>
+      </div>
+      <div class="fg-0">
+        <label class="fl" for="vBarcodeType">Barcode Type</label>
+        <select id="vBarcodeType" name="vBarcodeType" class="fi fsel">
+          <option value="">— Auto-detect on scan —</option>
+          <option value="EAN13">EAN-13</option>
+          <option value="UPC">UPC</option>
+          <option value="CODE128">Code128</option>
+          <option value="GS1_DATAMATRIX">GS1 DataMatrix (2D)</option>
+          <option value="QR">QR Code</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Row 2: Drug Licence (conditional) | Reorder Level (always) -->
     <div class="frow fg">
       <div class="fg-0" id="lic-grp" style="display:none">
@@ -218,6 +241,33 @@ ob_start();
     else { g.style.display = 'none'; i.required = false; i.value = ''; }
   }
   document.getElementById('vSchedule').addEventListener('change', scheduleChange);
+
+  /* Barcode field — auto-detect a 2D GS1 DataMatrix scan (concatenated AIs
+     like "010123456789012817260131102501ABC123") and pull out just the
+     GTIN (AI 01) for storage/lookup, while flagging the type. A plain 1D
+     scan or manual typed code is stored as-is. Scanners emit characters
+     fast; we don't need timing tricks here since we just inspect the
+     final pasted/typed value on blur/change. */
+  function parseGs1Gtin(raw) {
+    // FNC1 (GS, \x1D) sometimes prefixes/separates AIs — strip it
+    var s = String(raw).replace(/\x1D/g, '');
+    var m = s.match(/^01(\d{14})/) || s.match(/\(01\)(\d{14})/);
+    return m ? m[1] : null;
+  }
+  function barcodeChange() {
+    var f = document.getElementById('vBarcode');
+    var t = document.getElementById('vBarcodeType');
+    var raw = f.value.trim();
+    if (!raw) return;
+    var gtin = parseGs1Gtin(raw);
+    if (gtin) {
+      f.value = gtin;
+      if (!t.value) t.value = 'GS1_DATAMATRIX';
+    } else if (!t.value) {
+      t.value = raw.length === 13 ? 'EAN13' : (raw.length === 12 ? 'UPC' : 'CODE128');
+    }
+  }
+  document.getElementById('vBarcode').addEventListener('change', barcodeChange);
 
   function validatePricing() {
     var mrp  = parseFloat(document.getElementById('nMRP').value)           || 0;

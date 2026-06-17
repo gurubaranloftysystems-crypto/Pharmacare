@@ -258,8 +258,8 @@ $sortHead = static function(string $key, string $label, string $cls,
               <tr class="<?= $rowCls ?>">
                 <td><?= $rowStart + $i ?></td>
                 <td>
-                  <div class="dn"><?= htmlspecialchars($b['vBrandName']) ?></div>
-                  <div class="ds"><?= htmlspecialchars($b['vGenericName'].' · '.$b['vDosageForm'].' · '.$b['vStrength']) ?></div>
+                  <div class="dn"><?= htmlspecialchars($b['vGenericName']) ?></div>
+                  <div class="ds"><?= htmlspecialchars($b['vDosageForm'].' · '.$b['vStrength']) ?></div>
                 </td>
                 <td><span class="bno"><?= htmlspecialchars($b['vBatchNo']) ?></span></td>
                 <td><?= $expBadge ?></td>
@@ -277,7 +277,7 @@ $sortHead = static function(string $key, string $label, string $cls,
                      class="btn btns btn-xs" title="View batch">👁</a>
                   <button class="btn btns btn-xs js-adjust"
                           data-id="<?= (int)$b['nId'] ?>"
-                          data-name="<?= htmlspecialchars($b['vBrandName']) ?>"
+                          data-name="<?= htmlspecialchars($b['vGenericName']) ?>"
                           data-qty="<?= (float)$b['nQtyAvailable'] ?>"
                           data-drug="<?= (int)$b['nDrugId'] ?>"
                           title="Adjust stock">✏️</button>
@@ -403,9 +403,9 @@ $sortHead = static function(string $key, string $label, string $cls,
             <div class="aico <?= $aCls ?>"><?= $aIco ?></div>
             <div style="flex:1;min-width:0">
               <div class="anm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                <?= htmlspecialchars($a['vBrandName'] ?? $a['vGenericName']) ?>
+                <?= htmlspecialchars($a['vGenericName']) ?>
               </div>
-              <div class="amt"><?= htmlspecialchars($a['vGenericName']) ?> · <?= htmlspecialchars($aMeta) ?></div>
+              <div class="amt"><?= htmlspecialchars($aMeta) ?></div>
             </div>
             <a href="<?= BASE_URL ?>/inventory/<?= (int)$a['nId'] ?>/view"
                class="btn btns btn-xs" style="flex-shrink:0">👁</a>
@@ -616,9 +616,9 @@ $sortHead = static function(string $key, string $label, string $cls,
 
     // Drug
     var tdD = document.createElement('td');
-    var dn = document.createElement('div'); dn.className='dn'; dn.textContent=row.brandName || row.genericName;
+    var dn = document.createElement('div'); dn.className='dn'; dn.textContent=row.genericName;
     var ds = document.createElement('div'); ds.className='ds';
-    ds.textContent = (row.genericName ? row.genericName+' · ' : '') + row.dosageForm+(row.strength?' · '+row.strength:'');
+    ds.textContent = row.dosageForm+(row.strength?' · '+row.strength:'');
     tdD.appendChild(dn); tdD.appendChild(ds); tr.appendChild(tdD);
 
     // Batch No — .bno class
@@ -678,7 +678,7 @@ $sortHead = static function(string $key, string $label, string $cls,
     var ab = document.createElement('button');
     ab.className='btn btns btn-xs js-adjust';
     ab.setAttribute('data-id', String(row.id));
-    ab.setAttribute('data-name', row.brandName || row.genericName);
+    ab.setAttribute('data-name', row.genericName);
     ab.setAttribute('data-qty',  String(row.qtyAvailable));
     ab.setAttribute('data-drug', String(row.drugId));
     ab.title='Adjust stock'; ab.textContent='✏️';

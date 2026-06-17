@@ -64,10 +64,44 @@ class AuthController
         $result = $this->auth->attempt($email, $password, $clinicId);
 
         if ($result === true) {
-            // Store slug in session immediately after successful login
-            //if ($slug !== '' && empty($_SESSION['tenant_slug'])) {
-                $_SESSION['tenant_slug'] = $slug;
-            //}
+            $_SESSION['tenant_slug'] = $slug;
+
+            // ── Counter selection logic ──────────────────────────────────────
+            // Roles that need a counter assigned: biller, cashier
+            // All other roles: skip counter picker, proceed to dashboard
+            $userRole = $_SESSION['role'] ?? $_SESSION['user_role'] ?? '';
+            $needsCounter = in_array($userRole, ['biller', 'cashier', 'billing_staff'], true);
+
+            if ($needsCounter && empty($_SESSION['counter_id'])) {
+                // Check how many active counters exist for this clinic
+                try {
+                    $db = \App\Core\Database::tenant();
+                    $clinicId = (int)(\App\Core\Config::get('CLINIC_ID') ?? $_SESSION['clinic_id'] ?? 1);
+                    $stmt = $db->prepare(
+                        "SELECT nId, vCounterName FROM tbl_counters
+                         WHERE nClinicId = ? AND nStatus = 1
+                         ORDER BY nId ASC"
+                    );
+                    $stmt->execute([$clinicId]);
+                    $counters = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+                    if (count($counters) === 1) {
+                        // Single counter — auto-assign, no picker needed
+                        $_SESSION['counter_id']   = (int)$counters[0]['nId'];
+                        $_SESSION['counter_name'] = $counters[0]['vCounterName'];
+                    } elseif (count($counters) > 1) {
+                        // Multiple counters — show picker page
+                        // Store counters temporarily for the picker view
+                        $_SESSION['_pending_counters'] = $counters;
+                        $this->redirect('/pharmacy/' . $slug . '/select-counter');
+                    }
+                    // If 0 counters (table empty) → fall through to dashboard without counter
+                } catch (\Exception $e) {
+                    // tbl_counters may not exist yet — fall through gracefully
+                }
+            }
+            // ── End counter logic ────────────────────────────────────────────
+
             $this->redirect('/pharmacy/' . $slug . '/dashboard');
         }
 
@@ -136,4 +170,64 @@ class AuthController
 
         return '';
     }
+    // GET /select-counter — show counter picker (billing roles only)
+    public function selectCounter(): void
+    {
+        if (empty($_SESSION['user_id'])) {
+            $slug = $_SESSION['tenant_slug'] ?? '';
+            $this->redirect('/pharmacy/' . $slug . '/login');
+        }
+
+        $slug     = $_SESSION['tenant_slug'] ?? $this->resolveSlugFromUri();
+        $counters = $_SESSION['_pending_counters'] ?? [];
+        $error    = $_SESSION['counter_error'] ?? '';
+        unset($_SESSION['counter_error']);
+
+        // If no counters pending (e.g. direct URL hit) → go to dashboard
+        if (empty($counters)) {
+            $this->redirect('/pharmacy/' . $slug . '/dashboard');
+        }
+
+        $actionUrl = ($_SERVER['HTTPS'] ?? 'off') !== 'off'
+            ? 'https://' : 'http://';
+        $actionUrl .= ($_SERVER['HTTP_HOST'] ?? 'localhost');
+        $actionUrl .= rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '/\\');
+        $actionUrl .= '/pharmacy/' . $slug . '/select-counter';
+
+        require ROOT_PATH . '/Views/auth/select_counter.php';
+    }
+
+    // POST /select-counter — save chosen counter to session
+    public function postSelectCounter(): void
+    {
+        if (empty($_SESSION['user_id'])) {
+            $slug = $_SESSION['tenant_slug'] ?? '';
+            $this->redirect('/pharmacy/' . $slug . '/login');
+        }
+
+        $slug       = $_SESSION['tenant_slug'] ?? $this->resolveSlugFromUri();
+        $counters   = $_SESSION['_pending_counters'] ?? [];
+        $counterId  = (int)($_POST['counter_id'] ?? 0);
+
+        if ($counterId === 0) {
+            $_SESSION['counter_error'] = 'Please select a counter.';
+            $this->redirect('/pharmacy/' . $slug . '/select-counter');
+        }
+
+        // Validate the selected counter is in the allowed list
+        $valid = array_filter($counters, fn($c) => (int)$c['nId'] === $counterId);
+        if (empty($valid)) {
+            $_SESSION['counter_error'] = 'Invalid counter selection.';
+            $this->redirect('/pharmacy/' . $slug . '/select-counter');
+        }
+
+        $chosen = array_values($valid)[0];
+        $_SESSION['counter_id']   = (int)$chosen['nId'];
+        $_SESSION['counter_name'] = $chosen['vCounterName'];
+        unset($_SESSION['_pending_counters']);
+
+        $this->redirect('/pharmacy/' . $slug . '/dashboard');
+    }
+
+
 }

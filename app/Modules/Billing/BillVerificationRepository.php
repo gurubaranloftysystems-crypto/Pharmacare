@@ -82,7 +82,7 @@ class BillVerificationRepository extends Repository
                     b.vBillNumber, b.vCustomerName, b.nGrandTotal,
                     b.nBillState, b.dCreatedAt AS dBillCreatedAt
              FROM   tbl_bill_verification_queue q
-             JOIN   tbl_bills b ON b.nId = q.nBillId
+             JOIN   tbl_bills b ON b.nId = q.nBillId AND b.nStatus != 3
              WHERE  {$selectWhere}
              ORDER  BY q.dSentAt ASC
              LIMIT  ? OFFSET ?",

@@ -141,17 +141,22 @@ class BillDeliveryRepository extends Repository
      */
     public function getDeliveryQueue(?string $status = 'PENDING', int $page = 1, int $perPage = 25): array
     {
-        $conditions = ['nTenantId = ?', 'nStatus != 3'];
+        $conditions = ['bdl.nTenantId = ?', 'bdl.nStatus != 3'];
         $bindings = [$this->tenantId];
 
         if ($status && isset(self::STATUSES[$status])) {
-            $conditions[] = 'nDeliveryStatus = ?';
+            $conditions[] = 'bdl.nDeliveryStatus = ?';
             $bindings[] = $status;
         }
 
         $where = implode(' AND ', $conditions);
 
-        $total = $this->countRows("FROM tbl_bill_delivery_log WHERE {$where}", $bindings);
+        $total = $this->countRows(
+            "FROM tbl_bill_delivery_log bdl
+             JOIN tbl_bills b ON b.nId = bdl.nBillId
+             WHERE {$where}",
+            $bindings
+        );
 
         $offset = $this->offset($page, $perPage);
         $pageBindings = array_merge($bindings, [$perPage, $offset]);
@@ -159,11 +164,12 @@ class BillDeliveryRepository extends Repository
         $rows = $this->fetchAll(
             "SELECT bdl.nId, bdl.nBillId, bdl.nVerifiedByUser, bdl.dVerifiedAt,
                     bdl.nDeliveryStatus, bdl.nItemsVerifiedCount, bdl.nItemsBillCount,
-                    b.vBillNumber, b.nCustomerId, b.vCustomerName
+                    b.vBillNumber, b.nCustomerId, b.vCustomerName, b.vCustomerPhone,
+                    b.nGrandTotal, b.nAmountPaid, b.nPendingAmount
              FROM   tbl_bill_delivery_log bdl
              JOIN   tbl_bills b ON b.nId = bdl.nBillId
              WHERE  {$where}
-             ORDER  BY bdl.dVerifiedAt ASC
+             ORDER  BY bdl.dCreatedAt ASC
              LIMIT  ? OFFSET ?",
             $pageBindings
         );

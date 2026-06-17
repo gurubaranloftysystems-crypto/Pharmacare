@@ -44,8 +44,10 @@ class BillingService
                 'vBillNumber' => $billData['vBillNumber'] ?? '',
                 'nCounterId' => (int) ($billData['nCounterId'] ?? 1),
                 'nCustomerId' => !empty($billData['nCustomerId']) ? (int) $billData['nCustomerId'] : null,
-                'vCustomerName' => $billData['vCustomerName'] ?? null,
+                'vCustomerName'  => $billData['vCustomerName']  ?? null,
                 'vCustomerPhone' => $billData['vCustomerPhone'] ?? null,
+                'vNotes'         => $billData['vNotes']         ?? null,
+                'nCustomerId'    => isset($billData['nCustomerId']) ? (int)$billData['nCustomerId'] : null,
                 'nCreatedByUser' => $userId,
             ];
 
@@ -341,31 +343,40 @@ class BillingService
             ];
         }
     }
-
     /**
      * Get paginated list of bills with optional filters.
-     * Delegates directly to BillingRepository::getAll().
-     *
-     * @param array $filter  Keys: state, paymentStatus, dateFrom, dateTo
-     * @param int   $page
-     * @param int   $perPage
-     * @return array ['data' => [...], 'total' => int, 'page' => int, 'per_page' => int]
+     * Delegates to BillingRepository::getAll().
      */
     public function getAll(array $filter = [], int $page = 1, int $perPage = 25): array
     {
         return $this->billRepo->getAll($filter, $page, $perPage);
     }
-	
-	public function calculateAndSaveTotals(
-    int $billId,
-    float $subtotal,
-    float $discount,
-    float $taxable,
-    float $gst,
-    float $grandTotal
-): void {
-    $this->billRepo->updateAmounts(
-        $billId, $subtotal, $discount, $taxable, $gst, $grandTotal, 0, $grandTotal
-    );
-}
+
+    /**
+     * Calculate totals from items and save to tbl_bills.
+     * Called by store() after saving items.
+     */
+    public function calculateAndSaveTotals(
+        int   $billId,
+        float $subtotal,
+        float $discountTotal,
+        float $taxableAmount,
+        float $gstTotal,
+        float $grandTotal
+    ): void {
+        $amountPaid  = 0.0;
+        $pendingAmount = $grandTotal;
+        $this->billRepo->updateAmounts(
+            $billId,
+            $subtotal,
+            $discountTotal,
+            $taxableAmount,
+            $gstTotal,
+            $grandTotal,
+            $amountPaid,
+            $pendingAmount
+        );
+    }
+
+
 }

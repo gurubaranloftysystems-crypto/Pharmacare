@@ -53,8 +53,7 @@ $moveLabel = [
       <span>Batch Detail</span>
     </div>
     <div class="pg-title">
-      📦 <?= htmlspecialchars($batch['vBrandName'] ?? $batch['vGenericName']) ?>
-      <span style="font-size:13px;font-weight:400;color:var(--tx3);margin-left:6px"><?= htmlspecialchars($batch['vGenericName']) ?></span>
+      📦 <?= htmlspecialchars($batch['vGenericName']) ?>
       <span class="pg-tag">PM-04</span>
       <span class="ast <?= $badgeCls ?>"><?= $badgeLbl ?></span>
     </div>
@@ -360,7 +359,7 @@ $moveLabel = [
       <div class="fg">
         <label class="fl">Batch</label>
         <input type="text" class="fi" readonly
-               value="<?= htmlspecialchars($batch['vBatchNo'] . ' — ' . ($batch['vBrandName'] ?? $batch['vGenericName'])) ?>">
+               value="<?= htmlspecialchars($batch['vBatchNo'] . ' — ' . $batch['vGenericName']) ?>">
       </div>
 
       <div class="frow">

@@ -84,18 +84,7 @@ final class Router
 
         $this->tenantSlug = $this->resolveTenantSlug($segments);
         $routePath        = $this->buildRoutePath($routePath, $segments);
-/*/ ── TEMPORARY DEBUG — remove after fixing ──
-    echo '<pre>';
-    echo 'RAW URI   : ' . $rawUri . "\n";
-    echo 'ROUTE PATH: ' . $routePath . "\n";
-    echo 'SLUG      : ' . $this->tenantSlug . "\n";
-    echo 'METHOD    : ' . $method . "\n";
-    echo "\nREGISTERED ROUTES:\n";
-    foreach ($this->routes as $r) {
-        echo $r['method'] . ' ' . $r['uri'] . "\n";
-    }
-    echo '</pre>';
-    // ── END DEBUG ── /*/
+// (debug removed)
         foreach ($this->routes as $route) {	
             if ($route['method'] !== $method) {
                 continue;
@@ -342,13 +331,9 @@ private function resolveControllerClass(string $name): string
     // ── Error Handling ────────────────────────────────────────────────────────
 
     private function handleNotFound(string $message = ''): void
-    {
-        http_response_code(404);
-        if ($message && (defined('APP_DEBUG') && APP_DEBUG)) {
-            echo htmlspecialchars($message);
-        } else {
-            echo '<h1>404 — Page Not Found</h1>';
-        }
-        exit;
-    }
+   {
+       http_response_code(404);
+       echo htmlspecialchars($message ?: '404 — No route matched');
+       exit;
+   }
 }

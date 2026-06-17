@@ -93,6 +93,12 @@ unset($_SESSION['flash_error']);
           <span class="mcttl">💊 Items to Return</span>
           <span class="mccnt"><?= count($items) ?> item<?= count($items) !== 1 ? 's' : '' ?> on GRN</span>
         </div>
+        <div class="card-body" style="padding-bottom:0">
+          <input type="text" id="js-scan-pack" class="fi" autocomplete="off"
+                 placeholder="📷 Scan a damaged/returning pack — its line will be found and focused…"
+                 style="font-size:12px">
+          <div id="js-scan-pack-msg" style="font-size:11px;margin-top:4px;display:none"></div>
+        </div>
         <div style="overflow-x:auto">
           <table class="btbl">
             <thead>
@@ -202,6 +208,97 @@ unset($_SESSION['flash_error']);
     });
     document.getElementById('js-ret-total').textContent = '₹' + total.toFixed(2);
     document.getElementById('js-ret-cnt').textContent   = cnt + ' item' + (cnt !== 1 ? 's' : '');
+  }
+
+  // ── Scan-to-locate: scan a pack's barcode (1D or GS1 2D DataMatrix) and
+  // jump straight to its line on this return so the operator doesn't have
+  // to hunt through the GRN item list by eye. ───────────────────────────────
+  var scanInput = document.getElementById('js-scan-pack');
+  var scanMsg   = document.getElementById('js-scan-pack-msg');
+  if (scanInput) {
+    var buf = '', lastTs = 0;
+    var GAP_MS = 35, MIN_LEN = 6;
+    var GS = String.fromCharCode(29);
+
+    scanInput.addEventListener('keydown', function (e) {
+      var now = Date.now();
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        var candidate = buf;
+        buf = ''; lastTs = 0;
+        if (candidate.length >= MIN_LEN) {
+          e.preventDefault();
+          _locateReturnLine(candidate);
+        }
+        return;
+      }
+      if (e.key.length === 1) {
+        if (lastTs && (now - lastTs) > GAP_MS) buf = '';
+        buf += e.key;
+        lastTs = now;
+      } else if (e.key !== 'Shift' && e.key !== 'CapsLock') {
+        buf = ''; lastTs = 0;
+      }
+    });
+  }
+
+  function _parseScanForBatch(raw) {
+    var clean = '';
+    for (var i = 0; i < raw.length; i++) {
+      var c = raw.charCodeAt(i);
+      clean += (c >= 28 && c <= 31) ? GS : raw.charAt(i);
+    }
+    var out = { gtin: null, batch: null };
+    var m = clean.match(/^01(\d{14})/) || clean.match(/\(01\)(\d{14})/);
+    if (m) {
+      out.gtin = m[1];
+      var rest = clean.slice(clean.indexOf(m[1]) + 14);
+      while (rest.charAt(0) === GS) rest = rest.slice(1);
+      var bm = rest.match(/^10(.+)/) || rest.match(/\(10\)([^\(]+)/);
+      if (bm) {
+        var bRest  = bm[1];
+        var endIdx = bRest.length;
+        var gsIdx  = bRest.indexOf(GS);
+        if (gsIdx >= 0) endIdx = Math.min(endIdx, gsIdx);
+        var aiMatch = bRest.match(/(17\d{6}|21\d|\(17\)|\(21\))/);
+        if (aiMatch && aiMatch.index > 0) endIdx = Math.min(endIdx, aiMatch.index);
+        out.batch = bRest.slice(0, endIdx).trim();
+      }
+    }
+    return out;
+  }
+
+  function _flashMsg(text, ok) {
+    if (!scanMsg) return;
+    scanMsg.textContent = text;
+    scanMsg.style.color = ok ? 'var(--ok)' : 'var(--err)';
+    scanMsg.style.display = 'block';
+    setTimeout(function () { scanMsg.style.display = 'none'; }, 4000);
+  }
+
+  function _locateReturnLine(raw) {
+    var parsed = _parseScanForBatch(raw);
+    var needle = (parsed.batch || raw).trim().toLowerCase();
+    var rows = tbody.querySelectorAll('.js-ret-row');
+    var match = null;
+    rows.forEach(function (tr) {
+      if (match) return;
+      var bno = tr.querySelector('.bno');
+      var text = bno ? bno.textContent.trim().toLowerCase() : '';
+      if (text && (text === needle || text.indexOf(needle) === 0 || needle.indexOf(text) === 0)) {
+        match = tr;
+      }
+    });
+    if (match) {
+      rows.forEach(function (tr) { tr.style.background = ''; });
+      match.style.background = 'var(--okb, rgba(34,197,94,.12))';
+      match.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var qtyInput = match.querySelector('[name="nQtyReturned[]"]');
+      if (qtyInput) { qtyInput.focus(); qtyInput.select(); }
+      _flashMsg('📷 Found · Batch ' + (parsed.batch || raw) + ' — line highlighted, enter qty to return', true);
+    } else {
+      _flashMsg('⚠️ No line on this GRN matches the scanned pack' + (parsed.batch ? ' (Batch ' + parsed.batch + ')' : '') + '.', false);
+    }
+    if (scanInput) scanInput.value = '';
   }
 
   updateAll();

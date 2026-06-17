@@ -368,8 +368,115 @@ $formAction = $isEdit
     }
   });
 
+  // ── Barcode scan support (TVS 2D wired scanner = HID keyboard-emulation) ──
+  // A scan arrives as a fast burst of keystrokes terminated by Enter/Tab.
+  // We buffer fast keystrokes, then on Enter/Tab try to parse it as a GS1
+  // DataMatrix payload — (01)<14-digit GTIN>(10)<batch>(17)<YYMMDD expiry>
+  // (21)<serial> — or fall back to a plain 1D numeric/EAN code. Either way
+  // we look the GTIN up against tbl_drugs.vBarcode and auto-add the row,
+  // pre-filling batch & expiry straight from the pack when available.
+  (function () {
+    var buf = '', lastTs = 0;
+    var GAP_MS = 35, MIN_LEN = 6;
+    drugQ.addEventListener('keydown', function (e) {
+      var now = Date.now();
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        var candidate = buf;
+        buf = ''; lastTs = 0;
+        if (candidate.length >= MIN_LEN) {
+          e.preventDefault();
+          _handleGrnScan(candidate);
+        }
+        return;
+      }
+      if (e.key.length === 1) {
+        if (lastTs && (now - lastTs) > GAP_MS) buf = '';
+        buf += e.key;
+        lastTs = now;
+      } else if (e.key !== 'Shift' && e.key !== 'CapsLock') {
+        buf = ''; lastTs = 0;
+      }
+    });
+  })();
+
+  function _parseGs1Payload(raw) {
+    // Strip GS1 FNC1 / ASCII group-separator control chars (codes 28-31),
+    // replacing them with a single canonical GS (code 29) marker we can
+    // reliably split variable-length AIs (like batch number) on.
+    var GS = String.fromCharCode(29);
+    var clean = '';
+    for (var ci = 0; ci < raw.length; ci++) {
+      var cc = raw.charCodeAt(ci);
+      clean += (cc >= 28 && cc <= 31) ? GS : raw.charAt(ci);
+    }
+    var s = clean;
+    var out = { gtin: null, batch: null, expiry: null, serial: null };
+    var m = s.match(/^01(\d{14})/) || s.match(/\(01\)(\d{14})/);
+    if (m) {
+      out.gtin = m[1];
+      var rest = s.slice(s.indexOf(m[1]) + 14);
+      while (rest.charAt(0) === GS) rest = rest.slice(1);
+
+      var bm = rest.match(/^10(.+)/) || rest.match(/\(10\)([^\(]+)/);
+      if (bm) {
+        var bRest  = bm[1];
+        var endIdx = bRest.length;
+        var gsIdx  = bRest.indexOf(GS);
+        if (gsIdx >= 0) endIdx = Math.min(endIdx, gsIdx);
+        var aiMatch = bRest.match(/(17\d{6}|21\d|\(17\)|\(21\))/);
+        if (aiMatch && aiMatch.index > 0) endIdx = Math.min(endIdx, aiMatch.index);
+        out.batch = bRest.slice(0, endIdx).trim();
+      }
+
+      var me = rest.match(/17(\d{6})/) || rest.match(/\(17\)(\d{6})/);
+      if (me) {
+        var yy = me[1].slice(0, 2), mo = me[1].slice(2, 4), dd = me[1].slice(4, 6);
+        out.expiry = '20' + yy + '-' + mo + '-' + (dd === '00' ? '01' : dd);
+      }
+
+      var ms = rest.match(/21([^\(]+)/) || rest.match(/\(21\)([^\(]+)/);
+      if (ms) {
+        var sRest = ms[1];
+        var sEnd  = sRest.indexOf(GS);
+        out.serial = (sEnd >= 0 ? sRest.slice(0, sEnd) : sRest).trim();
+      }
+    } else {
+      var m1 = s.match(/^(\d{8,14})$/);
+      if (m1) out.gtin = m1[1];
+    }
+    return out;
+  }
+
+  function _handleGrnScan(raw) {
+    var parsed = _parseGs1Payload(raw);
+    var lookupCode = parsed.gtin || raw.trim();
+    fetch(BASE_URL + '/purchase/drug-search?q=' + encodeURIComponent(lookupCode))
+      .then(function (r) { return r.json(); })
+      .then(function (list) {
+        var hit = (list && list.length && list[0].vBarcode === lookupCode) ? list[0] : null;
+        if (hit) {
+          addRow({
+            id: hit.nId, name: hit.vBrandName, generic: hit.vGenericName,
+            mrp: hit.nMrp, rate: hit.nPurchaseRate, gst: hit.nGstPct, hsn: hit.vHsnCode
+          }, null, parsed);
+          var label = parsed.batch ? (' · Batch ' + parsed.batch) : '';
+          if (window.toast) toast('📷 Scanned · ' + hit.vBrandName + ' added' + label, 'ok');
+        } else {
+          drugQ.value = lookupCode;
+          if (window.toast) {
+            toast('Barcode not linked to any drug yet — add it via Drug Master, or search by name', 'err');
+          }
+          drugQ.dispatchEvent(new Event('input'));
+        }
+      })
+      .catch(function () {
+        drugQ.value = lookupCode;
+        drugQ.dispatchEvent(new Event('input'));
+      });
+  }
+
   // ── Add row ───────────────────────────────────────────────────────────────
-  function addRow(d, qty) {
+  function addRow(d, qty, scan) {
     if (emptyRow) { emptyRow.remove(); emptyRow = null; }
     var clone = tpl.content.cloneNode(true);
     var tr    = clone.querySelector('tr');
@@ -383,8 +490,15 @@ $formAction = $isEdit
     if (qty != null && qty !== '') {
       tr.querySelector('[name="nQtyReceived[]"]').value = qty;
     }
+    // Pre-fill batch / expiry parsed from a scanned GS1 2D code (AI 10 / AI 17)
+    // so the operator only has to verify, not retype, pack-level details.
+    if (scan) {
+      if (scan.batch)  tr.querySelector('[name="vBatchNo[]"]').value     = scan.batch;
+      if (scan.expiry) tr.querySelector('[name="dExpiryDate[]"]').value  = scan.expiry;
+    }
     tbody.appendChild(clone);
     updateAll();
+    if (scan && scan.expiry) checkExpiry(tr.querySelector('.js-expiry'));
   }
 
   // ── Remove row ────────────────────────────────────────────────────────────

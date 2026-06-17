@@ -6,7 +6,7 @@ $title  = 'Billing / POS';
 $module = 'billing';
 
 // Initial screen — from query string (e.g. ?view=held) or default to dashboard
-$validScreens = ['dashboard', 'pos', 'hold', 'verify', 'delivery', 'bills', 'cancel', 'settings', 'history'];
+$validScreens = ['dashboard', 'pos', 'hold', 'verify', 'payment', 'delivery', 'bills', 'cancel', 'settings', 'history'];
 $initScreen   = 'dashboard';
 if (!empty($_GET['view']) && in_array($_GET['view'], $validScreens, true)) {
     $view = $_GET['view'];
@@ -36,6 +36,7 @@ ob_start();
       <button class="modetab" id="tab-pos"       onclick="showScreen('pos',this)">🛒 New Bill</button>
       <button class="modetab" id="tab-hold"      onclick="showScreen('hold',this)">⏸️ Held <span class="tbdg" id="badge-held">0</span></button>
       <button class="modetab" id="tab-verify"    onclick="showScreen('verify',this)">🔍 Verify <span class="tbdg" id="badge-verify">0</span></button>
+      <button class="modetab" id="tab-payment"   onclick="showScreen('payment',this)">💰 Payment <span class="tbdg" id="badge-payment">0</span></button>
       <button class="modetab" id="tab-delivery"  onclick="showScreen('delivery',this)">📤 Delivery <span class="tbdg" id="badge-delivery">0</span></button>
       <button class="modetab" id="tab-bills"     onclick="showScreen('bills',this)">🧾 Bills</button>
     </div>
@@ -91,9 +92,9 @@ ob_start();
       <span class="mcttl">🔄 Bill State Machine — 12 States</span>
       <span class="mccnt">Live workflow</span>
       <span class="mcsp"></span>
-      <span class="chev open" id="flowChev">▾</span>
+      <span class="chev" id="flowChev">▾</span>
     </div>
-    <div id="flowBody" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+    <div id="flowBody" style="padding:14px 16px;display:none;flex-direction:column;gap:10px">
       <div class="flow-strip">
         <div class="fs-step done"><div class="fs-num">1</div><div class="fs-lbl">Draft</div></div>
         <div class="fs-step done"><div class="fs-num">2</div><div class="fs-lbl">Billing</div></div>
@@ -253,7 +254,8 @@ ob_start();
                  placeholder="Scan barcode or search drug name, generic, brand…"
                  autocomplete="off"
                  onfocus="document.getElementById('search-drop').style.display='block'"
-                 oninput="drugSearchInput(this.value)"/>
+                 oninput="drugSearchInput(this.value)"
+                 onkeydown="drugSearchKeydown(event)"/>
           <kbd>F2</kbd>
         </div>
         <div class="search-drop" id="search-drop" style="display:none">
@@ -309,7 +311,8 @@ ob_start();
             <kbd class="kbd-chip">F2</kbd> Search &nbsp;
             <kbd class="kbd-chip">F4</kbd> Hold &nbsp;
             <kbd class="kbd-chip">F9</kbd> Pay &nbsp;
-            <kbd class="kbd-chip">Esc</kbd> Cancel
+            <kbd class="kbd-chip">Ctrl+S</kbd> Save &nbsp;
+            <kbd class="kbd-chip">Esc</kbd> Exit
           </span>
         </div>
       </div>
@@ -346,18 +349,21 @@ ob_start();
         <div class="tr big"><span>Grand Total</span><span class="v" id="t-grand">₹0.00</span></div>
       </div>
       <div class="pay-actions" id="bill-actions">
-        <button class="btn-success" style="width:100%" onclick="sendToVerification()" id="btn-send-verify" style="display:none">
-          🔍 Send to Verification
-        </button>
-        <button class="btn-primary" style="width:100%;margin-top:6px" onclick="proceedToPayment()" id="btn-pay-now">
-          💰 Proceed to Payment <kbd class="kbd-chip" style="background:rgba(255,255,255,.3);border-color:transparent;color:inherit">F9</kbd>
-        </button>
-        <div class="row2" style="margin-top:6px">
-          <button class="btn-warn" onclick="holdBill()" id="btn-hold">
-            ⏸ Hold <kbd class="kbd-chip" style="background:rgba(255,255,255,.3);border-color:transparent;color:inherit">F4</kbd>
-          </button>
-          <button class="btn-secondary" onclick="cancelBill()">✕ Cancel</button>
-        </div>
+<button class="btn btns" style="width:100%" onclick="sendToVerification()" id="btn-send-verify">
+  🔍 Send to Verification
+</button>
+<button class="btn btnp" style="width:100%;margin-top:6px" onclick="proceedToPayment()" id="btn-pay-now">
+  💰 Proceed to Payment <kbd class="kbd-chip">F9</kbd>
+</button>
+<button id="btn-save-draft" onclick="window.saveDraft()" style="width:100%;margin-top:6px;padding:9px 14px;background:#FFF8E1;border:1.5px solid #F5C518;border-radius:8px;color:#7A5800;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
+  💾 Save Draft <kbd class="kbd-chip" style="background:#F5C518;color:#7A5800;border-color:#E8A020">Ctrl+S</kbd>
+</button>
+<div class="row2" style="margin-top:6px">
+  <button class="btn btnw" onclick="holdBill()" id="btn-hold">
+    ⏸ Hold <kbd class="kbd-chip">F4</kbd>
+  </button>
+  <button class="btn btns" onclick="cancelBill()">✕ Cancel</button>
+</div>
       </div>
     </div><!-- /bill-card -->
   </div><!-- /pos-grid -->
@@ -459,7 +465,7 @@ ob_start();
         </div>
         <div class="pay-actions" id="verify-actions" style="display:none">
           <button class="btn-success" onclick="approveBill()">✓ Approve → Send to Payment</button>
-          <button class="btn-danger" style="margin-top:6px" onclick="toggleRejectForm()">✗ Reject with Reason</button>
+          <button class="btn-danger" style="margin-top:6px" onclick="window.openRejectPanel()">✗ Reject with Reason</button>
         </div>
       </div>
 
@@ -484,7 +490,7 @@ ob_start();
             <textarea class="fi" id="reject-reason" rows="3"
                       placeholder="Describe the issue (batch mismatch, expired, wrong quantity…)"></textarea>
           </div>
-          <button class="btn-danger" onclick="rejectBillConfirm()">✗ Confirm Rejection</button>
+          <button class="btn-danger" onclick="window.openRejectPopup()">✗ Reject Bill</button>  <!-- [FIX-2026-06-11] opens popup -->
         </div>
       </div>
     </div>
@@ -560,6 +566,116 @@ ob_start();
     </div>
   </div>
 </div><!-- /screen-delivery -->
+
+
+<!-- ══════════════════════════════════════════════════════
+     SCREEN — PAYMENT COLLECTION (Cashier)
+     ══════════════════════════════════════════════════════ -->
+<div class="screen" id="screen-payment">
+  <div class="role-bar ani">
+    <div class="rbi">💰</div>
+    <div>
+      <span class="rbn">PAYMENT COLLECTION</span>
+      <span class="rbd">— Collect cash / card / UPI for verified bills. Partial payments supported.</span>
+    </div>
+  </div>
+
+  <div class="mgrid ani" style="grid-template-columns:1fr 340px;gap:12px">
+    <!-- Left: queue -->
+    <div class="mcard">
+      <div class="tbar">
+        <div class="ftabs" id="pay-filter-tabs">
+          <div class="pay-filter-btn active" onclick="payFilterClick('',this)">All Pending</div>
+          <div class="pay-filter-btn" onclick="payFilterClick('PAYMENT_READY',this)">Ready</div>
+          <div class="pay-filter-btn" onclick="payFilterClick('PARTIALLY_PAID',this)">Partial</div>
+        </div>
+        <button class="addbtn" onclick="loadPaymentQueue()">↻ Refresh</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="btbl">
+          <thead>
+            <tr>
+              <th>Bill #</th>
+              <th>Customer</th>
+              <th>Total</th>
+              <th>Paid</th>
+              <th>Due</th>
+              <th>State</th>
+              <th>Time</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="pay-queue-tbody">
+            <tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">💰</div><div class="empty-state-ttl">Loading payment queue…</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tfoot"><span id="pay-queue-foot">—</span></div>
+    </div>
+
+    <!-- Right: collect panel -->
+    <div id="pay-collect-panel" style="display:none">
+      <div class="mcard" style="padding:16px">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">💳 Collect Payment</div>
+
+        <div style="font-size:12px;color:var(--ph);margin-bottom:4px">Bill</div>
+        <div style="font-weight:600;font-size:13px;margin-bottom:12px" id="pay-bill-no">—</div>
+
+        <div style="font-size:12px;color:var(--ph);margin-bottom:4px">Customer</div>
+        <div style="font-size:13px;margin-bottom:12px" id="pay-customer">—</div>
+
+        <div class="tr" style="margin-bottom:4px"><span style="font-size:12px;color:var(--ph)">Grand Total</span><span style="font-weight:700;color:var(--ok)" id="pay-grand-total">₹0.00</span></div>
+        <div class="tr" style="margin-bottom:4px"><span style="font-size:12px;color:var(--ph)">Already Paid</span><span style="font-size:13px;color:var(--text2)" id="pay-already-paid">₹0.00</span></div>
+        <div class="tr" style="margin-bottom:16px;font-weight:700"><span style="font-size:13px">Amount Due</span><span style="color:var(--err)" id="pay-pending">₹0.00</span></div>
+
+        <!-- Mode selector -->
+        <div style="font-size:12px;color:var(--ph);margin-bottom:6px">Payment Mode</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="pay-mode-btns">
+          <button class="pay-mode-btn active" data-mode="CASH"   onclick="selectPayMode('CASH',this)">💵 Cash</button>
+          <button class="pay-mode-btn" data-mode="CARD"   onclick="selectPayMode('CARD',this)">💳 Card</button>
+          <button class="pay-mode-btn" data-mode="UPI"    onclick="selectPayMode('UPI',this)">📱 UPI</button>
+          <button class="pay-mode-btn" data-mode="NEFT" onclick="selectPayMode('NEFT',this)">📋 Credit</button>
+          <button class="pay-mode-btn" data-mode="CHEQUE" onclick="selectPayMode('CHEQUE',this)">🗒 Cheque</button>
+        </div>
+
+        <!-- Amount -->
+        <div style="font-size:12px;color:var(--ph);margin-bottom:4px">Amount Collecting (₹)</div>
+        <input type="number" id="pay-amount" class="sinp" step="0.01" min="0.01"
+               placeholder="Enter amount" style="width:100%;margin-bottom:10px"
+               oninput="onPayAmountChange()">
+        <div style="display:flex;gap:6px;margin-bottom:10px" id="pay-quick-btns">
+          <button class="pill" onclick="setPayAmount('full')">Full</button>
+          <button class="pill" onclick="setPayAmount('half')">Half</button>
+          <button class="pill" onclick="setPayAmount('round')">Round</button>
+        </div>
+
+        <!-- Transaction ID (non-cash) -->
+        <div id="pay-txn-row" style="display:none;margin-bottom:10px">
+          <div style="font-size:12px;color:var(--ph);margin-bottom:4px">Transaction / Ref #</div>
+          <input type="text" id="pay-txn-ref" class="sinp" placeholder="Txn / UPI ref / Cheque #" style="width:100%">
+        </div>
+
+        <!-- Change due (cash) -->
+        <div id="pay-change-row" style="display:none;margin-bottom:10px">
+          <div class="tr"><span style="font-size:12px;color:var(--ph)">Change to Return</span><span style="font-weight:700;color:var(--ok);font-size:15px" id="pay-change">₹0.00</span></div>
+        </div>
+
+        <button class="btn btnp" style="width:100%;margin-top:8px" onclick="submitPayment()">
+          ✓ Confirm Payment
+        </button>
+        <button class="btn" style="width:100%;margin-top:6px" onclick="closePayPanel()">
+          ✕ Cancel
+        </button>
+      </div>
+
+      <!-- Payment history for selected bill -->
+      <div class="mcard" style="padding:12px;margin-top:8px" id="pay-history-card" style="display:none">
+        <div style="font-weight:600;font-size:12px;margin-bottom:8px">Prior Payments</div>
+        <div id="pay-history-list" style="font-size:12px"></div>
+      </div>
+    </div>
+  </div>
+</div><!-- /screen-payment -->
 
 
 <!-- ══════════════════════════════════════════════════════
@@ -798,8 +914,8 @@ ob_start();
   max-height:280px; overflow-y:auto;
 }
 .sdrow {
-  display:grid; grid-template-columns:1fr 70px 80px 70px 50px;
-  gap:10px; padding:9px 12px; border-bottom:1px solid var(--bdl);
+  display:grid; grid-template-columns:1fr 80px 75px 50px 65px 60px;
+  gap:8px; padding:9px 12px; border-bottom:1px solid var(--bdl);
   cursor:pointer; align-items:center;
 }
 .sdrow:hover { background:var(--phb); }
@@ -859,6 +975,7 @@ ob_start();
 .bs-held      { background:#FEF3E2;      color:#B85C00; border:1px solid var(--warn); }
 .bs-cancel    { background:var(--errb);  color:var(--err); }
 .bs-rejected  { background:var(--errb);  color:var(--err); }
+.bs-vrejected { background:#FFF0D6; color:#B85C00; border:1px solid #E8A020; font-weight:700; letter-spacing:.3px; }
 .bs-completed { background:var(--okb);   color:var(--ok); }
 
 /* Hold cards */
@@ -966,6 +1083,8 @@ ob_start();
 
 /* Misc */
 .kbd-chip { font-size:9px; font-family:monospace; background:var(--sur2); border:1px solid var(--bd); border-radius:4px; padding:1px 5px; color:var(--tx3); margin-left:4px; }
+.sinp { width:100%; padding:7px 10px; border:1px solid var(--bdl); border-radius:7px; font-size:13px; background:var(--sur); color:var(--tx); outline:none; box-sizing:border-box; }
+.sinp:focus { border-color:var(--p); box-shadow:0 0 0 3px rgba(45,95,166,.12); }
 .bill-no { font-size:11px; font-family:'Instrument Sans'; font-weight:700; color:var(--inf); }
 
 /* Responsive */
@@ -979,6 +1098,34 @@ ob_start();
 @media (max-width:720px) {
   .hold-grid { grid-template-columns:1fr; }
 }
+/* ── Payment screen ─────────────────────────────────────────── */
+.pay-grid           { display:grid; grid-template-columns:1fr 380px; gap:16px; height:100%; }
+.pay-queue-wrap     { background:var(--sur); border-radius:12px; padding:16px; overflow:auto; }
+.pay-panel-wrap     { background:var(--sur); border-radius:12px; padding:16px; overflow:auto; }
+#pay-collect-panel  { display:none; }
+.pay-mode-btn       { padding:8px 14px; border:2px solid var(--bdl); border-radius:8px;
+                      background:var(--sur); color:var(--tx); font-size:13px; font-weight:600;
+                      cursor:pointer; transition:.15s; }
+.pay-mode-btn:hover { border-color:var(--p); color:var(--p); }
+.pay-mode-btn.active{ border-color:var(--p); background:var(--p); color:#fff; }
+.pay-filter-btn     { padding:5px 12px; border:1px solid var(--bdl); border-radius:20px;
+                      background:var(--sur); color:var(--tx2); font-size:12px; cursor:pointer; }
+.pay-filter-btn.active { background:var(--p); color:#fff; border-color:var(--p); }
+.row-sel            { background:rgba(45,95,166,.08) !important; }
+.pay-item-row       { display:flex; justify-content:space-between; font-size:12px;
+                      padding:2px 0; color:var(--tx2); }
+.pay-hist-row       { display:flex; justify-content:space-between; gap:8px; font-size:12px;
+                      padding:3px 0; border-bottom:1px solid var(--bdl); }
+.pay-summary-row    { display:flex; justify-content:space-between; padding:3px 0; font-size:13px; }
+.pay-summary-row.total { font-weight:700; font-size:15px; color:var(--p); }
+.pay-summary-row.pending{ font-weight:700; color:var(--err); }
+#pay-change         { font-size:12px; color:var(--ok); min-height:16px; margin-top:2px; }
+.paid-amt           { color:var(--ok); }
+.amt-col            { text-align:right; }
+@media (max-width:900px) {
+  .pay-grid { grid-template-columns:1fr; }
+}
+
 </style>
 
 
@@ -996,8 +1143,18 @@ ob_start();
   /* ── State ────────────────────────────────────────────────────────────────── */
   var _currentScreen  = '<?= $initScreen ?>';
   var _billId         = null;   // active bill in POS
+  var _cartDirty       = false;  // [FIX-2026-06-11] cart changed since last save/retrieve
+  var _autoSaving      = false;  // [FIX-2026-06-11-M] prevents concurrent auto-saves
+  // [FIX-2026-06-11-D] Persist rejected bill IDs in localStorage across reloads
+  var _rejectedBillIds = (function() {
+    try { return JSON.parse(localStorage.getItem('pc_rejected_bills') || '{}'); } catch(e) { return {}; }
+  })();
+  function _saveRejectedIds() {
+    try { localStorage.setItem('pc_rejected_bills', JSON.stringify(_rejectedBillIds)); } catch(e) {}
+  }
   var _cart           = [];     // [{id,name,form,batchId,batch,exp,qty,mrp,discPct,gstPct,lineTotal}]
   var _verifyBillId   = null;   // bill selected in verify screen
+  var _drugSearchResults = [];  // cache for drug search — avoids JSON in onclick
   var _deliveryBillId = null;   // bill selected in delivery screen
   var _billsState     = '';     // filter state for bills screen
   var _billsPage      = 1;
@@ -1005,7 +1162,12 @@ ob_start();
   var _dashSearch     = '';
   var _holdFilter     = 'all';
   var _holdSearch     = '';
-
+  var _verifyQueueCache  = [];
+  var _payBillId         = null;   // bill selected in payment screen
+  var _payFilter         = '';
+  var _payGrandTotal     = 0;
+  var _payAlreadyPaid    = 0;
+  /* _payMode declared in payment section */
   /* ── Helpers ──────────────────────────────────────────────────────────────── */
   function fmt(n) {
     n = parseFloat(n) || 0;
@@ -1017,6 +1179,73 @@ ob_start();
     d.textContent = String(s || '');
     return d.innerHTML;
   }
+
+  function setEl(id, val) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  function timeAgo(ts) {
+    if (!ts) return '—';
+    var diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+    if (diff < 60)   return diff + 's ago';
+    if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+    if (diff < 86400)return Math.floor(diff / 3600) + 'h ago';
+    return Math.floor(diff / 86400) + 'd ago';
+  }
+
+
+  /* ── In-page dialogs — replaces browser confirm() and prompt() ──────────── */
+  function pcConfirm(msg, onYes, onNo) {
+    var box = document.getElementById('pc-confirm-box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'pc-confirm-box';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center';
+      box.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:24px 28px;width:min(340px,90vw);box-shadow:0 8px 40px rgba(0,0,0,.3)">'
+        + '<div id="pc-confirm-msg" style="font-size:14px;font-weight:600;margin-bottom:18px;line-height:1.5;color:var(--text)"></div>'
+        + '<div style="display:flex;gap:10px;justify-content:flex-end">'
+        + '<button id="pc-confirm-no"  class="btn btns" style="min-width:80px">Cancel</button>'
+        + '<button id="pc-confirm-yes" class="btn btnp" style="min-width:80px">OK</button>'
+        + '</div></div>';
+      document.body.appendChild(box);
+    }
+    document.getElementById('pc-confirm-msg').textContent = msg;
+    box.style.display = 'flex';
+    var close = function() { box.style.display = 'none'; };
+    document.getElementById('pc-confirm-yes').onclick = function() { close(); if(onYes) onYes(); };
+    document.getElementById('pc-confirm-no').onclick  = function() { close(); if(onNo)  onNo();  };
+    box.onclick = function(e) { if(e.target === box) { close(); if(onNo) onNo(); } };
+  }
+
+  function pcPrompt(msg, defaultVal, onOk) {
+    var box = document.getElementById('pc-prompt-box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'pc-prompt-box';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center';
+      box.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:24px 28px;width:min(360px,90vw);box-shadow:0 8px 40px rgba(0,0,0,.3)">'
+        + '<div id="pc-prompt-msg" style="font-size:14px;font-weight:600;margin-bottom:12px;line-height:1.5;color:var(--text)"></div>'
+        + '<input id="pc-prompt-input" class="sinp" style="width:100%;margin-bottom:16px" />'
+        + '<div style="display:flex;gap:10px;justify-content:flex-end">'
+        + '<button id="pc-prompt-cancel" class="btn btns" style="min-width:80px">Cancel</button>'
+        + '<button id="pc-prompt-ok"     class="btn btnp" style="min-width:80px">OK</button>'
+        + '</div></div>';
+      document.body.appendChild(box);
+    }
+    document.getElementById('pc-prompt-msg').textContent   = msg;
+    var inp = document.getElementById('pc-prompt-input');
+    inp.value = defaultVal || '';
+    box.style.display = 'flex';
+    setTimeout(function(){ inp.focus(); }, 50);
+    var close = function() { box.style.display = 'none'; };
+    var submit = function() { var v = inp.value.trim(); close(); if(v && onOk) onOk(v); };
+    document.getElementById('pc-prompt-ok').onclick     = submit;
+    document.getElementById('pc-prompt-cancel').onclick = close;
+    inp.onkeydown = function(e) { if(e.key==='Enter') submit(); if(e.key==='Escape') close(); };
+    box.onclick = function(e) { if(e.target === box) close(); };
+  }
+  /* ─────────────────────────────────────────────────────────────────────────── */
 
   function apiFetch(action, data, method) {
     method = method || 'POST';
@@ -1043,11 +1272,12 @@ ob_start();
       DRAFT:'bs-draft',BILLING:'bs-billing',IN_VERIFICATION:'bs-verify',VERIFIED:'bs-verified',
       PAYMENT_READY:'bs-payment',PARTIALLY_PAID:'bs-partial',PAID:'bs-paid',
       IN_DELIVERY:'bs-delivery',DELIVERED:'bs-delivered',HELD:'bs-held',
-      CANCELLED:'bs-cancel',COMPLETED:'bs-completed',REJECTED:'bs-rejected'
+      CANCELLED:'bs-cancel',COMPLETED:'bs-completed',REJECTED:'bs-rejected',VERIFICATION_REJECTED:'bs-vrejected'
     };
     var cls = map[state] || 'bs-draft';
-    var lbl = state === 'HELD' ? '⏸ HELD' : state;
-    return '<span class="bill-state-pill ' + cls + '">' + esc(lbl) + '</span>';
+    var lbl = state === 'HELD' ? '⏸ HELD' : state === 'VERIFICATION_REJECTED' ? '✗ VER.REJECTED' : state;
+    var extra = (state === 'VERIFICATION_REJECTED') ? ' title="Click to load into POS for correction" style="cursor:pointer"' : '';
+    return '<span class="bill-state-pill ' + cls + '"' + extra + '>' + esc(lbl) + '</span>';
   }
 
   /* ── Screen switcher ──────────────────────────────────────────────────────── */
@@ -1061,7 +1291,7 @@ ob_start();
     } else {
       var tabMap = {
         dashboard:'tab-dashboard', pos:'tab-pos', hold:'tab-hold',
-        verify:'tab-verify', delivery:'tab-delivery', bills:'tab-bills'
+        verify:'tab-verify', payment:'tab-payment', delivery:'tab-delivery', bills:'tab-bills'
       };
       var tabId = tabMap[name];
       if (tabId) {
@@ -1079,7 +1309,7 @@ ob_start();
   function syncNavToScreen(name) {
     var subMap = {
       pos:'New Bill', hold:'Held Bills', verify:'Verification Queue',
-      delivery:'Delivery Counter', cancel:'Cancellations',
+      payment:'Payment Collection', delivery:'Delivery Counter', cancel:'Cancellations',
       settings:'POS Settings', bills:'Sales History', dashboard:null
     };
     document.querySelectorAll('#db .ni').forEach(function (n) { n.classList.remove('on'); });
@@ -1103,6 +1333,7 @@ ob_start();
     if (name === 'dashboard') loadDashboard();
     if (name === 'hold')      loadHeldBills();
     if (name === 'verify')    loadVerifyQueue();
+    if (name === 'payment')   window.loadPaymentQueue && window.loadPaymentQueue();
     if (name === 'delivery')  loadDeliveryQueue();
     if (name === 'bills')     loadBills();
     if (name === 'cancel')    loadCancellations();
@@ -1132,7 +1363,15 @@ ob_start();
   function loadDashboard() {
     apiFetch('dashboard', {}, 'GET')
       .then(function (res) {
-        if (!res || !res.success) return;
+        if (!res || !res.success) {
+          // Show error in alerts panel so we know what failed
+          var list = document.getElementById('alerts-list');
+          if (list) list.innerHTML = '<div class="aitem"><div class="aico err">⚠️</div><div>'
+            + '<div class="anm">Dashboard load failed</div>'
+            + '<div class="amt">' + (res && res.message ? res.message : 'Check server logs') + '</div>'
+            + '</div></div>';
+          return;
+        }
         var d = res.data;
 
         // KPI cards
@@ -1145,6 +1384,8 @@ ob_start();
         // Badges on tabs
         setEl('badge-held',     d.billCounts ? (d.billCounts['HELD'] || 0) : '0');
         setEl('badge-verify',   d.pendingVerification || 0);
+        var payPending = d.billCounts ? ((d.billCounts['PAYMENT_READY'] || 0) + (d.billCounts['PARTIALLY_PAID'] || 0)) : 0;
+        setEl('badge-payment',  payPending);
         setEl('badge-delivery', d.pendingDelivery || 0);
 
         // Quick action subtexts
@@ -1165,7 +1406,12 @@ ob_start();
     // Load recent bills for the dashboard table
     apiFetch('index', {}, 'GET')
       .then(function (res) {
-        if (!res || !res.success) return;
+        if (!res || !res.success) {
+          var tbody = document.getElementById('dash-tbody');
+          if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="padding:14px;color:var(--err);font-size:12px">'
+            + '⚠ Could not load bills: ' + (res && res.message ? res.message : 'Server error') + '</td></tr>';
+          return;
+        }
         var bills = (res.data && res.data.bills) ? res.data.bills : [];
         setEl('stat-sales', fmt(bills.reduce(function (s, b) { return s + parseFloat(b.nGrandTotal || 0); }, 0)));
         setEl('stat-recv',  fmt(bills.reduce(function (s, b) { return s + parseFloat(b.nPendingAmount || 0); }, 0)));
@@ -1224,11 +1470,14 @@ ob_start();
     }
     tbody.innerHTML = filtered.slice(0, 10).map(function (b) {
       var rowCls = b.nBillState === 'HELD' ? 'row-locked' : b.nBillState === 'PARTIALLY_PAID' ? 'row-warn' : b.nBillState === 'CANCELLED' ? 'row-err' : '';
-      return '<tr class="' + rowCls + '">'
+      var _effState = (_rejectedBillIds[String(b.nId)] || (b.nBillState==='BILLING'&&b.nVerificationStatus==='REJECTED')) ? 'VERIFICATION_REJECTED' : (b.nBillState||'');  // [FIX-2026-06-11-J]
+      var _rejReason = _effState === 'VERIFICATION_REJECTED'
+        ? (b.vRejectionReason || b.vRejectionNotes || b.vNotes || '') : '';
+      return '<tr class="' + rowCls + '" style="cursor:pointer" data-bid="' + b.nId + '" data-state="' + _effState + '" data-reason="' + esc(_rejReason) + '" onclick="window.dashBillClick(this)" onmouseenter="window.showRejTip(event,this)" onmouseleave="window.hideRejTip()">'
         + '<td><span class="bill-no">' + esc(b.vBillNumber || '—') + '</span></td>'
         + '<td>' + esc(b.vCustomerName || 'Walk-in') + '</td>'
         + '<td class="amount-big">' + fmt(b.nGrandTotal) + '</td>'
-        + '<td>' + statePill(b.nBillState) + '</td>'
+        + '<td>' + statePill(_effState) + '</td>'
         + '<td style="font-size:11px;color:var(--tx3)">' + esc(b.dCreatedAt || '—') + '</td>'
         + '</tr>';
     }).join('');
@@ -1253,6 +1502,34 @@ ob_start();
      ══════════════════════════════════════════════════════ */
   var _drugSearchTimer = null;
 
+  window.drugSearchKeydown = function (e) {
+    var rows = document.querySelectorAll('#search-drop-body .sdrow');
+    var highlighted = document.querySelector('#search-drop-body .sdrow.hl');
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!highlighted && rows.length) { rows[0].classList.add('hl'); rows[0].style.background = 'var(--phb)'; }
+      else if (highlighted) {
+        highlighted.classList.remove('hl'); highlighted.style.background = '';
+        var next = highlighted.nextElementSibling;
+        if (next && next.classList.contains('sdrow')) { next.classList.add('hl'); next.style.background = 'var(--phb)'; }
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (highlighted) {
+        highlighted.classList.remove('hl'); highlighted.style.background = '';
+        var prev = highlighted.previousElementSibling;
+        if (prev && prev.classList.contains('sdrow')) { prev.classList.add('hl'); prev.style.background = 'var(--phb)'; }
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlighted) { highlighted.click(); }
+      else if (rows.length === 1) { rows[0].click(); }
+    } else if (e.key === 'Escape') {
+      document.getElementById('search-drop').style.display = 'none';
+      e.target.blur();
+    }
+  };
+
   window.drugSearchInput = function (val) {
     clearTimeout(_drugSearchTimer);
     var drop = document.getElementById('search-drop');
@@ -1263,56 +1540,239 @@ ob_start();
       return;
     }
     _drugSearchTimer = setTimeout(function () {
-      var params = new URLSearchParams({ q: val, limit: '10' });
-      fetch(BASE_URL + '/drug/search?' + params.toString(), {
+      body.innerHTML = '<div style="padding:10px 12px;font-size:11px;color:var(--tx3)">Searching…</div>';
+      drop.style.display = 'block';
+      var params = new URLSearchParams({ q: val });
+      fetch(BASE_URL + '/billing/drugs/search?' + params.toString(), {
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       })
       .then(function (r) { return r.json(); })
       .then(function (res) {
-        if (!res || !res.success || !res.data.length) {
-          body.innerHTML = '<div style="padding:12px;text-align:center;color:var(--tx3);font-size:12px">No drugs found for "' + esc(val) + '"</div>';
+        var drugs = (res && res.success) ? ((res.data && res.data.drugs) ? res.data.drugs : (Array.isArray(res.data) ? res.data : [])) : [];  // [FIX-2026-06-11-F]
+        // Flatten: one row per batch (FEFO — already sorted by expiry)
+        var rows = [];
+        drugs.forEach(function(drug) {
+          // Handle both nested {batches:[...]} and flat row formats  [FIX-2026-06-11-F]
+          if (drug.batches && Array.isArray(drug.batches)) {
+            drug.batches.forEach(function(batch) {
+              rows.push({
+                drug_id:      drug.drug_id,
+                generic_name: drug.generic_name,
+                brand_name:   drug.brand_name,
+                form:         drug.dosage_form || drug.form || '',
+                strength:     drug.strength,
+                gst_pct:      batch.gst_pct,
+                batch_id:     batch.batch_id,
+                batch_number: batch.batch_number,
+                expiry_date:  batch.expiry_date,
+                mrp:          batch.mrp,
+                selling_price:batch.sale_price || batch.selling_price,
+                stock_qty:    batch.stock_qty,
+                in_stock:     batch.in_stock
+              });
+            });
+          } else {
+            // Flat row — drug itself is a batch row
+            rows.push({
+              drug_id:      drug.drug_id      || drug.nDrugId,
+              generic_name: drug.generic_name || drug.vGenericName || drug.vDrugName || '',
+              brand_name:   drug.brand_name   || drug.vBrandName   || '',
+              form:         drug.dosage_form  || drug.form         || drug.vDosageForm || '',
+              strength:     drug.strength     || drug.vStrength    || '',
+              gst_pct:      drug.gst_pct      || drug.nGstPct      || 0,
+              batch_id:     drug.batch_id     || drug.nBatchId,
+              batch_number: drug.batch_number || drug.vBatchNumber || '',
+              expiry_date:  drug.expiry_date  || drug.dExpiryDate  || '',
+              mrp:          drug.mrp          || drug.nMrp         || 0,
+              selling_price:drug.sale_price   || drug.selling_price || drug.nSellingPrice || 0,
+              stock_qty:    drug.stock_qty    || drug.nQtyAvailable || 0,
+              in_stock:     drug.in_stock     !== undefined ? drug.in_stock : (drug.stock_qty > 0)
+            });
+          }
+        });
+        if (!rows.length) {
+          body.innerHTML = '<div style="padding:12px;text-align:center;color:var(--tx3);font-size:12px">No drugs found for "<b>' + esc(val) + '</b>"</div>';
+          drop.style.display = 'block';
           return;
         }
-        body.innerHTML = res.data.map(function (d) {
-          return '<div class="sdrow" onclick="addToCart(' + JSON.stringify(d) + ')">'
+        _drugSearchResults = rows;
+
+        // Group rows by drug_id to detect multi-batch drugs
+        var drugGroups = {};
+        rows.forEach(function(d, idx) {
+          if (!drugGroups[d.drug_id]) drugGroups[d.drug_id] = { totalStock: 0, batches: [] };
+          drugGroups[d.drug_id].totalStock += (d.stock_qty || 0);
+          drugGroups[d.drug_id].batches.push(idx);
+        });
+
+        var html = '<div style="display:grid;grid-template-columns:1fr 90px 70px 60px 60px 60px;gap:6px;padding:5px 12px;background:var(--sur2);font-size:9.5px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.4px">'
+          + '<span>Drug</span><span>Batch</span><span>Expiry</span><span style="text-align:right">Stock</span><span style="text-align:right">MRP</span><span></span></div>';
+        html += rows.map(function (d, idx) {
+          var expStyle = 'color:var(--ok)';
+          if (d.expiry_date) {
+            var months = (new Date(d.expiry_date) - new Date()) / (1000*60*60*24*30);
+            if (months < 3) expStyle = 'color:var(--err);font-weight:700';
+            else if (months < 6) expStyle = 'color:var(--warn);font-weight:600';
+          }
+          var stockStyle = d.stock_qty > 0 ? 'color:var(--ok);font-weight:700' : 'color:var(--err);font-weight:700';
+          var grp = drugGroups[d.drug_id];
+          var isMulti = grp && grp.batches.length > 1 && grp.batches[0] === idx; // show split btn only on first batch row
+          return '<div class="sdrow" data-idx="' + idx + '">'
             + '<div>'
-              + '<div class="drug-name">' + esc(d.generic_name) + ' ' + esc(d.strength) + '</div>'
-              + '<div class="drug-generic">Form: ' + esc(d.form) + ' · GST: ' + esc(d.gst_pct) + '%</div>'
+              + '<div style="font-size:12px;font-weight:700;color:var(--tx)">' + esc(d.brand_name || d.generic_name) + ' <span style="color:var(--tx3);font-size:10px;font-weight:400">' + esc(d.strength || '') + '</span></div>'
+              + '<div style="font-size:10px;color:var(--tx3)">' + esc(d.generic_name) + (d.form ? ' · ' + esc(d.form) : '') + ' · GST ' + esc(d.gst_pct || 0) + '%'
+              + (isMulti ? ' <span style="color:var(--accent);font-weight:700">· ' + grp.batches.length + ' batches · Total: ' + grp.totalStock + ' units</span>' : '')
+              + '</div>'
             + '</div>'
-            + '<div class="sd-exp">—</div>'
-            + '<div class="sd-stk">—</div>'
-            + '<div class="sd-mrp">—</div>'
-            + '<div><button class="sd-add" onclick="event.stopPropagation();addToCart(' + JSON.stringify(d) + ')">+ Add</button></div>'
+            + '<div><span class="sd-batch">' + esc(d.batch_number || '—') + '</span></div>'
+            + '<div><span style="font-size:10px;' + expStyle + '">' + esc(d.expiry_date || '—') + '</span></div>'
+            + '<div style="font-size:11px;' + stockStyle + ';text-align:right">' + (d.stock_qty || 0) + '</div>'
+            + '<div style="font-size:12px;font-weight:700;font-family:monospace;text-align:right">&#8377;' + parseFloat(d.mrp || 0).toFixed(2) + '</div>'
+            + '<div style="display:flex;flex-direction:column;gap:3px">'
+              + '<button class="sd-add" data-idx="' + idx + '">+ Add</button>'
+              + (isMulti ? '<button class="sd-split" data-drugid="' + d.drug_id + '" style="font-size:9px;padding:2px 4px;background:var(--sur2);border:1px solid var(--bdl);border-radius:4px;cursor:pointer;white-space:nowrap">Split</button>' : '')
+            + '</div>'
             + '</div>';
         }).join('');
+        body.innerHTML = html;
+        body.querySelectorAll('.sdrow').forEach(function(row) {
+          row.addEventListener('click', function() { addToCart(_drugSearchResults[+this.dataset.idx]); });
+        });
+        body.querySelectorAll('.sd-add').forEach(function(btn) {
+          btn.addEventListener('click', function(e) { e.stopPropagation(); addToCart(_drugSearchResults[+this.dataset.idx]); });
+        });
+        body.querySelectorAll('.sd-split').forEach(function(btn) {
+          btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var drugId = +this.dataset.drugid;
+            window.showBatchSplitPanel(drugId);
+          });
+        });
         drop.style.display = 'block';
       })
-      .catch(function () {
-        body.innerHTML = '<div style="padding:12px;text-align:center;color:var(--err);font-size:12px">Search error — please try again</div>';
+      .catch(function (err) {
+        body.innerHTML = '<div style="padding:12px;text-align:center;color:var(--err);font-size:12px">Search error — ' + err.message + '</div>';
+        drop.style.display = 'block';
       });
     }, 250);
   };
 
+  // ── Multi-batch split panel ──────────────────────────────────────────────
+  window.showBatchSplitPanel = function(drugId) {
+    var batches = (_drugSearchResults || []).filter(function(d) {
+      return d.drug_id === drugId && (d.stock_qty || 0) > 0;
+    });
+    if (!batches.length) return;
+
+    var box = document.getElementById('pc-split-box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'pc-split-box';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center';
+      document.body.appendChild(box);
+    }
+
+    var d0 = batches[0];
+    var totalStock = batches.reduce(function(s,b){ return s + (b.stock_qty||0); }, 0);
+
+    var batchRows = batches.map(function(b, i) {
+      return '<div style="display:grid;grid-template-columns:80px 80px 60px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bdl)">'
+        + '<span class="sd-batch" style="font-size:11px">' + esc(b.batch_number) + '</span>'
+        + '<span style="font-size:11px;color:var(--tx3)">' + esc(b.expiry_date) + '</span>'
+        + '<span style="font-size:11px;color:var(--ok);font-weight:700">' + b.stock_qty + ' avail</span>'
+        + '<input type="number" min="0" max="' + b.stock_qty + '" value="0"'
+        + ' data-bi="' + i + '"'
+        + ' style="width:70px;padding:4px 6px;border:1px solid var(--bdl);border-radius:6px;font-size:12px"'
+        + ' oninput="window.updateSplitTotal()" />'
+        + '</div>';
+    }).join('');
+
+    box.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:22px 24px;width:min(440px,94vw);box-shadow:0 8px 40px rgba(0,0,0,.3)">'
+      + '<div style="font-weight:700;font-size:14px;margin-bottom:4px">' + esc(d0.brand_name || d0.generic_name) + ' ' + esc(d0.strength||'') + '</div>'
+      + '<div style="font-size:11px;color:var(--tx3);margin-bottom:12px">' + esc(d0.generic_name) + (d0.form?' · '+esc(d0.form):'') + ' · Total available: <b style="color:var(--ok)">' + totalStock + ' units</b></div>'
+      + '<div style="font-size:10px;font-weight:700;color:var(--tx3);display:grid;grid-template-columns:80px 80px 60px 1fr;gap:8px;padding-bottom:4px;border-bottom:2px solid var(--bdl)">'
+      + '<span>BATCH</span><span>EXPIRY</span><span>AVAIL</span><span>QTY TO ADD</span></div>'
+      + batchRows
+      + '<div style="margin-top:12px;font-size:12px;color:var(--tx2)">Total selected: <b id="split-total" style="font-size:16px;color:var(--ok)">0</b> units</div>'
+      + '<div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end">'
+      + '<button class="btn btns" style="min-width:80px" onclick="window.closeSplitPanel()">Cancel</button>'
+      + '<button class="btn btnp" style="min-width:100px" onclick="window.applySplitBatches(' + drugId + ')">Add to Cart</button>'
+      + '</div></div>';
+
+    box.style.display = 'flex';
+    // store batches reference for apply
+    box._batches = batches;
+  };
+
+  window.updateSplitTotal = function() {
+    var box = document.getElementById('pc-split-box');
+    if (!box) return;
+    var total = 0;
+    box.querySelectorAll('input[type="number"]').forEach(function(inp) {
+      total += parseInt(inp.value) || 0;
+    });
+    var el = document.getElementById('split-total');
+    if (el) el.textContent = total;
+  };
+
+  window.applySplitBatches = function(drugId) {
+    var box = document.getElementById('pc-split-box');
+    if (!box || !box._batches) return;
+    var inputs = box.querySelectorAll('input[type="number"]');
+    var added = 0;
+    box._batches.forEach(function(b, i) {
+      var qty = parseInt(inputs[i] ? inputs[i].value : 0) || 0;
+      if (qty <= 0) return;
+      // Check if already in cart
+      var existing = _cart.find(function(c) { return c.id === b.drug_id && c.batchId === b.batch_id; });
+      if (existing) {
+        existing.qty = Math.min(existing.qty + qty, b.stock_qty);
+      } else {
+        _cartDirty = true;  // [FIX-2026-06-11]
+    _cart.push({
+          id: b.drug_id, name: (b.brand_name || b.generic_name) + ' ' + (b.strength||''),
+          form: b.dosage_form || b.form || '', batchId: b.batch_id, batch: b.batch_number,
+          exp: b.expiry_date, qty: qty, mrp: parseFloat(b.mrp||0),
+          discPct: 0, gstPct: parseFloat(b.gst_pct)||0, lineTotal: 0,
+          stockQty: parseInt(b.stock_qty)||null
+        });
+      }
+      added += qty;
+    });
+    box.style.display = 'none';
+    document.getElementById('search-drop').style.display = 'none';
+    document.getElementById('drug-search-input').value = '';
+    if (added) { renderCart(); toast(added + ' units added across batches'); }
+    else toast('No qty entered', 'err');
+  };
+  // ─────────────────────────────────────────────────────────────────────────
+
   window.addToCart = function (drug) {
-    // drug can be an object (from drug search) or a string placeholder
-    if (typeof drug === 'string') return;
-    // Check if already in cart
-    var existing = _cart.find(function (c) { return c.id === drug.drug_id; });
+    // drug may arrive as a JSON string (from inline onclick attr) or object
+    if (typeof drug === 'string') {
+      try { drug = JSON.parse(drug); } catch(e) { return; }
+    }
+    if (!drug || !drug.drug_id) return;
+    // Check if same drug+batch already in cart
+    var existing = _cart.find(function (c) {
+      return c.id === drug.drug_id && c.batchId === (drug.batch_id || null);
+    });
     if (existing) {
       existing.qty++;
     } else {
       _cart.push({
         id:       drug.drug_id,
-        name:     drug.generic_name + ' ' + (drug.strength || ''),
-        form:     drug.form || '',
-        batchId:  null,
-        batch:    '—',
-        exp:      '—',
+        name:     (drug.brand_name || drug.generic_name) + ' ' + (drug.strength || ''),
+        form:     drug.dosage_form || drug.form || '',
+        batchId:  drug.batch_id  || null,
+        batch:    drug.batch_number || '—',
+        exp:      drug.expiry_date  || '—',
         qty:      1,
-        mrp:      0,
+        mrp:      parseFloat(drug.mrp || drug.selling_price || 0),
         discPct:  0,
         gstPct:   parseFloat(drug.gst_pct) || 0,
-        lineTotal:0
+        lineTotal:0,
+        stockQty: drug.stock_qty ? parseInt(drug.stock_qty) : null
       });
     }
     document.getElementById('search-drop').style.display = 'none';
@@ -1329,6 +1789,7 @@ ob_start();
       tbody.appendChild(emptyRow || createCartEmptyRow());
       updateBillSummary();
       setEl('cart-summary', '0 items');
+      if (!_billId) setEl('bill-number-display', 'New Bill · DRAFT');
       return;
     }
     // Remove empty row if present
@@ -1343,7 +1804,15 @@ ob_start();
         + '<td><div class="drug-name">' + esc(item.name) + '</div><div class="drug-generic">' + esc(item.form) + '</div></td>'
         + '<td><span class="sd-batch">' + esc(item.batch) + '</span></td>'
         + '<td><span style="color:var(--ok);font-size:11px">' + esc(item.exp) + '</span></td>'
-        + '<td><input class="fi" type="number" min="1" value="' + item.qty + '" onchange="updateQty(' + idx + ',this.value)"/></td>'
+        + '<td>'
+        + '<input class="fi qty-input" type="number" min="1"'
+        + ' data-stock="' + (item.stockQty || '') + '"'
+        + ' data-idx="' + idx + '"'
+        + ' value="' + item.qty + '"'
+        + ' style="width:60px;' + (item.stockQty && item.qty > item.stockQty ? 'border:2px solid var(--err);background:#fff0f0;color:var(--err);font-weight:700' : '') + '"'
+        + ' oninput="liveQtyCheck(this)" onblur="updateQty(' + idx + ',this.value)" onchange="updateQty(' + idx + ',this.value)"/>'
+        + (item.stockQty > 0 ? '<div style="font-size:9px;color:' + (item.qty > item.stockQty ? 'var(--err)' : 'var(--ok)') + ';font-weight:600;margin-top:1px">' + (item.qty > item.stockQty ? '⚠ Avail: ' : 'Stock: ') + item.stockQty + '</div>' : '')
+        + '</td>'
         + '<td class="amount-big">' + fmt(item.mrp) + '</td>'
         + '<td><input class="fi" type="number" min="0" max="100" value="' + item.discPct + '" onchange="updateDisc(' + idx + ',this.value)"/></td>'
         + '<td>' + item.gstPct + '%</td>'
@@ -1355,12 +1824,28 @@ ob_start();
     var units = _cart.reduce(function (s, c) { return s + c.qty; }, 0);
     setEl('cart-summary', _cart.length + ' item' + (_cart.length !== 1 ? 's' : '') + ' · ' + units + ' units');
     updateBillSummary();
+    // [FIX-2026-06-11-N] Auto-save 3s after any cart change (items branch)
+    clearTimeout(window._autoDraftTimer);
+    window._autoDraftTimer = setTimeout(function() {
+      if (_cart.length > 0 && !_autoSaving) {
+        _autoSaving = true;
+        var savedId = _billId;
+        saveBillThen(function(billId) {
+          _autoSaving = false;
+          var disp = 'Bill #' + billId + ' · auto-saved';
+          setEl('bill-number-display', disp);
+          setTimeout(function(){
+            setEl('bill-number-display', 'Bill #' + billId);
+          }, 2000);
+        });
+      }
+    }, 3000);
   }
 
   function createCartEmptyRow() {
     var tr = document.createElement('tr');
     tr.id = 'cart-empty-row';
-    tr.innerHTML = '<td colspan="10"><div class="cart-empty"><div class="big">🛒</div><div>No items added yet</div></div></td>';
+    tr.innerHTML = '<td colspan="10"><div class="cart-empty"><div class="big">🛒</div><div>No items added yet — search for a drug above or press <kbd style="font-size:11px;background:var(--sur2);border:1px solid var(--bdl);border-radius:4px;padding:1px 5px;font-family:monospace">F2</kbd></div></div></td>';
     return tr;
   }
 
@@ -1371,9 +1856,121 @@ ob_start();
     return taxable * (1 + item.gstPct / 100);
   }
 
-  window.updateQty  = function (idx, v) { if (_cart[idx]) { _cart[idx].qty = Math.max(1, parseInt(v) || 1); renderCart(); } };
+  window.updateQty = function (idx, v) {
+    if (!_cart[idx]) return;
+    var parsed   = Math.max(1, parseInt(v) || 1);
+    var item     = _cart[idx];
+    var maxStock = item.stockQty;
+
+    if (maxStock && parsed > maxStock) {
+      var otherBatches = (_drugSearchResults || []).filter(function(d) {
+        return d.drug_id === item.id && d.batch_number !== item.batch && (d.stock_qty || 0) > 0;
+      });
+
+      var box = document.getElementById('pc-stock-box');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'pc-stock-box';
+        box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center';
+        document.body.appendChild(box);
+      }
+
+      var batchHtml = '';
+      if (otherBatches.length) {
+        batchHtml = '<div style="margin-top:12px;font-size:12px;font-weight:600;color:var(--tx2)">Other available batches:</div>'
+          + '<div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">'
+          + otherBatches.map(function(b, bi) {
+              return '<button class="btn btns" style="text-align:left;padding:8px 12px;font-size:12px" '
+                + 'data-bi="' + bi + '" data-idx="' + idx + '">'
+                + '<b>' + esc(b.batch_number) + '</b>'
+                + ' &nbsp;&middot;&nbsp; Exp: ' + esc(b.expiry_date)
+                + ' &nbsp;&middot;&nbsp; <span style="color:var(--ok);font-weight:700">' + (b.stock_qty||0) + ' units</span>'
+                + ' &nbsp;&middot;&nbsp; &#8377;' + parseFloat(b.mrp||0).toFixed(2)
+                + '</button>';
+            }).join('')
+          + '</div>';
+      }
+
+      box.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:24px 28px;width:min(400px,92vw);box-shadow:0 8px 40px rgba(0,0,0,.3)">'
+        + '<div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:8px">Insufficient Stock</div>'
+        + '<div style="font-size:11px;color:var(--tx2);margin-bottom:12px">' + esc(item.name) + ' &nbsp;&middot;&nbsp; Batch: ' + esc(item.batch) + '</div>'
+        + '<div style="font-size:36px;font-weight:800;color:var(--err);text-align:center;padding:12px 0">'
+        + maxStock + '<span style="font-size:14px;font-weight:400;color:var(--tx3)"> units available</span></div>'
+        + '<div style="font-size:11px;color:var(--tx3);text-align:center;margin-bottom:4px">You entered: ' + parsed + ' units</div>'
+        + batchHtml
+        + '<div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">'
+        + '<button class="btn btns" style="min-width:90px" id="pc-stock-use">Use ' + maxStock + '</button>'
+        + '<button class="btn btnp" style="min-width:90px" id="pc-stock-ok">OK, Edit</button>'
+        + '</div></div>';
+
+      box.style.display = 'flex';
+
+      document.getElementById('pc-stock-use').onclick = function() {
+        box.style.display = 'none';
+        window.updateQtyForce(idx, maxStock);
+      };
+      document.getElementById('pc-stock-ok').onclick = function() {
+        box.style.display = 'none';
+        var inputs = document.querySelectorAll('#cart-tbody input[type="number"]');
+        if (inputs[idx]) inputs[idx].value = item.qty;
+      };
+      box.querySelectorAll('[data-bi]').forEach(function(btn) {
+        btn.onclick = function() {
+          var bi  = +this.dataset.bi;
+          var cartIdx = +this.dataset.idx;
+          box.style.display = 'none';
+          window.switchBatch(cartIdx, otherBatches[bi]);
+        };
+      });
+
+      var inputs = document.querySelectorAll('#cart-tbody input[type="number"]');
+      if (inputs[idx]) inputs[idx].value = item.qty;
+      return;
+    }
+
+    item.qty = parsed;
+    _cartDirty = true;  // [FIX-2026-06-11]
+    renderCart();
+  };
+
+  // Live qty validation — highlights red immediately while typing
+  window.liveQtyCheck = function(input) {
+    var stock = parseInt(input.dataset.stock) || 0;
+    var val   = parseInt(input.value) || 0;
+    if (stock && val > stock) {
+      input.style.border = '2px solid var(--err)';
+      input.style.background = '#fff0f0';
+      input.style.color = 'var(--err)';
+      input.style.fontWeight = '700';
+    } else {
+      input.style.border = '';
+      input.style.background = '';
+      input.style.color = '';
+      input.style.fontWeight = '';
+    }
+  };
+
+  window.updateQtyForce = function(idx, qty) {
+    if (!_cart[idx]) return;
+    _cart[idx].qty = qty;
+    renderCart();
+  };
+
+  window.switchBatch = function(idx, newDrug) {
+    if (!_cart[idx]) return;
+    var item  = _cart[idx];
+    item.batchId  = newDrug.batch_id;
+    item.batch    = newDrug.batch_number;
+    item.exp      = newDrug.expiry_date;
+    item.mrp      = parseFloat(newDrug.mrp || newDrug.selling_price || 0);
+    item.gstPct   = parseFloat(newDrug.gst_pct) || item.gstPct;
+    item.stockQty = parseInt(newDrug.stock_qty) || null;
+    item.qty      = 1;
+    renderCart();
+    toast('Switched to batch ' + newDrug.batch_number);
+  };
   window.updateDisc = function (idx, v) { if (_cart[idx]) { _cart[idx].discPct = Math.min(100, Math.max(0, parseFloat(v) || 0)); renderCart(); } };
-  window.removeCartItem = function (idx) { _cart.splice(idx, 1); renderCart(); toast('Item removed'); };
+  window.removeCartItem = function (idx) { _cart.splice(idx, 1); _cartDirty = true; renderCart(); toast('Item removed'); };  // [FIX-2026-06-11]
 
   function updateBillSummary() {
     var subtotal = 0, discount = 0, gst = 0;
@@ -1403,40 +2000,74 @@ ob_start();
 
   window.clearCart = function () {
     if (!_cart.length) return;
-    if (!confirm('Clear all items from cart?')) return;
-    _cart = [];
-    renderCart();
-    toast('🗑 Cart cleared');
+    pcConfirm('Clear all items from cart?', function() {
+      _cart = [];
+      renderCart();
+      toast('Cart cleared');
+    });
   };
 
   window.applyBulkDiscount = function () {
-    var pct = parseFloat(prompt('Enter bulk discount % (0–30):') || '');
-    if (isNaN(pct) || pct < 0 || pct > 30) { toast('Invalid discount percentage', 'err'); return; }
-    _cart.forEach(function (item) { item.discPct = pct; });
-    renderCart();
-    toast('% Bulk discount of ' + pct + '% applied');
+    pcPrompt('Enter bulk discount % (0–30):', '', function(val) {
+      var pct = parseFloat(val);
+      if (isNaN(pct) || pct < 0 || pct > 30) { toast('Invalid discount', 'err'); return; }
+      _cart.forEach(function (item) { item.discPct = pct; });
+      renderCart();
+      toast('Bulk discount of ' + pct + '% applied');
+    });
   };
 
   window.addManualLine = function () {
-    var name = prompt('Enter drug name / description:');
-    if (!name) return;
-    var mrp = parseFloat(prompt('Enter unit price (MRP):') || '0');
-    if (isNaN(mrp) || mrp < 0) { toast('Invalid price', 'err'); return; }
+    pcPrompt('Drug name / description:', '', function(name) {
+    pcPrompt('Unit price (MRP):', '0', function(mrpStr) {
+      var mrp = parseFloat(mrpStr) || 0;
+      if (isNaN(mrp) || mrp < 0) { toast('Invalid price', 'err'); return; }
     _cart.push({ id: 'manual_' + Date.now(), name: name, form: 'Manual', batchId: null, batch: '—', exp: '—', qty: 1, mrp: mrp, discPct: 0, gstPct: 0, lineTotal: mrp });
-    renderCart();
+      renderCart();
+    }); // pcPrompt MRP
+    }); // pcPrompt name
   };
 
   /* ── POS Actions ──────────────────────────────────────────────────────────── */
   window.openCustomerLookup = function () { toast('Customer lookup — coming soon'); };
   window.openNewCustomer    = function () { toast('New customer form — coming soon'); };
 
+
+  // ── Stock guard — called before verify/payment ───────────────────────────
+  function checkCartStock() {
+    var over = _cart.filter(function(item) {
+      return item.stockQty !== null && item.qty > item.stockQty;
+    });
+    return over.length ? over : null;
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
+  // [FIX-2026-06-11-L] Save current bill as draft without sending anywhere
+  window.saveDraft = function () {
+    if (!_cart.length) { toast('Add items before saving', 'err'); return; }
+    _cartDirty = true;  // [FIX-2026-06-11-N] force save even if not dirty
+    setEl('bill-number-display', (_billId ? 'Bill #' + _billId : 'New Bill') + ' · saving…');
+    saveBillThen(function(billId) {
+      setEl('bill-number-display', 'Bill #' + billId + ' · saved');
+      setTimeout(function(){ setEl('bill-number-display', 'Bill #' + billId); }, 2000);
+      toast('✓ Draft saved — Bill #' + billId);
+    });
+  };
+
   window.sendToVerification = function () {
     if (!_cart.length) { toast('Add at least one item before sending for verification', 'err'); return; }
+    var over = checkCartStock();
+    if (over) {
+      toast(over.length + ' item(s) exceed available stock — please fix qty before verifying', 'err');
+      return;
+    }
     saveBillThen(function (billId) {
       apiFetch('sendToVerification', { billId: billId })
         .then(function (res) {
           if (res && res.success) {
-            toast('🔍 Bill sent to verification queue');
+            toast('🔍 Bill #' + billId + ' sent to verification');
+            _cart = []; renderCart();
+            resetPOSForm();
             showScreen('verify', document.getElementById('tab-verify'));
           } else {
             toast((res && res.errors && res.errors[0]) || 'Failed to send to verification', 'err');
@@ -1445,71 +2076,222 @@ ob_start();
     });
   };
 
+  // Flow 2: Proceed directly to payment (no verification step)
   window.proceedToPayment = function () {
     if (!_cart.length) { toast('Add at least one item before proceeding to payment', 'err'); return; }
-    toast('💰 Payment screen — coming soon. Bill saved.');
-  };
-
-  window.holdBill = function () {
-    if (!_cart.length) { toast('Add at least one item to hold a bill', 'err'); return; }
-    var reason = prompt('Reason for holding this bill (optional):') || 'On hold';
+    var over = checkCartStock();
+    if (over) {
+      toast(over.length + ' item(s) exceed available stock — please fix qty before payment', 'err');
+      return;
+    }
     saveBillThen(function (billId) {
-      apiFetch('holdBill', { billId: billId, reason: reason, counterId: 1 })
+      // Move bill directly to PAYMENT_READY (skip verification queue)
+      apiFetch('sendToPayment', { billId: billId })
         .then(function (res) {
           if (res && res.success) {
-            toast('⏸ Bill held — only you can retrieve it');
-            _cart = [];
-            _billId = null;
-            renderCart();
-            showScreen('hold', document.getElementById('tab-hold'));
+            toast('💰 Bill ready for payment');
+            _cart = []; renderCart();
+            resetPOSForm();
+            showScreen('payment', document.getElementById('tab-payment'));
+            setTimeout(function () { openPayPanel(billId); }, 400);
           } else {
-            toast((res && res.errors && res.errors[0]) || 'Failed to hold bill', 'err');
+            toast((res && res.errors && res.errors[0]) || 'Failed to proceed to payment', 'err');
           }
         });
     });
   };
 
-  window.cancelBill = function () {
-    if (!_cart.length && !_billId) {
-      toast('Nothing to cancel', 'err'); return;
-    }
-    if (!confirm('Cancel this bill?')) return;
-    if (_billId) {
-      apiFetch('cancelBill', { billId: _billId, reason: 'Operator cancelled' })
-        .then(function (res) {
-          if (res && res.success) {
-            _cart = []; _billId = null; renderCart();
-            toast('Bill cancelled');
-          } else {
-            toast('Failed to cancel bill', 'err');
-          }
-        });
-    } else {
-      _cart = []; renderCart(); toast('Cart cleared');
-    }
+  window.holdBill = function () {
+    if (!_cart.length) { toast('Add at least one item to hold a bill', 'err'); return; }
+    pcPrompt('Reason for holding this bill (optional):', '', function(reason) {
+      if (!reason) reason = 'On hold';
+      // [FIX-2026-06-11] If bill already exists and cart unchanged, skip re-save to avoid duplicate error
+      var doHold = function(billId) {
+        apiFetch('holdBill', { billId: billId, reason: reason, counterId: 1 })
+          .then(function (res) {
+            if (res && res.success) {
+              toast('Bill held — only you can retrieve it');
+              _cart = []; _cartDirty = false;
+              renderCart();
+              resetPOSForm();
+              showScreen('hold', document.getElementById('tab-hold'));
+            } else {
+              toast((res && res.errors && res.errors[0]) || 'Failed to hold bill', 'err');
+            }
+          });
+      };
+      if (_billId && !_cartDirty) {
+        // Cart unchanged since last save/retrieve — hold directly, no re-save needed
+        doHold(_billId);
+      } else {
+        saveBillThen(doHold);
+      }
+    }); // pcPrompt holdBill
   };
 
-  function saveBillThen(callback) {
-    var custName = (document.getElementById('cust-name') || {}).value || 'Walk-in';
-    var custPh   = (document.getElementById('cust-phone') || {}).value || null;
-    var payload  = {
-      vBillNumber:   'BL-' + Date.now(),
-      vCustomerName: custName,
-      vCustomerPhone: custPh || null,
-      nCounterId:    1,
-      nCreatedByUser: 0
-    };
-    apiFetch('createBill', { billData: payload })
-      .then(function (res) {
-        if (!res || !res.success) {
-          toast((res && res.errors && res.errors[0]) || 'Failed to create bill', 'err');
-          return;
-        }
-        _billId = res.data.billId;
-        setEl('bill-number-display', 'Bill #' + _billId);
-        callback(_billId);
-      });
+  // [FIX-2026-06-11-O] 3-button save prompt for Esc key
+  // ── resetPOSForm — called on Esc, cancel, new bill, after save ──────────────
+  function resetPOSForm() {
+    var nameEl  = document.getElementById('cust-name');
+    var phoneEl = document.getElementById('cust-phone');
+    var rxEl    = document.getElementById('cust-rx');
+    if (nameEl)  nameEl.value  = 'Walk-in Customer';
+    if (phoneEl) phoneEl.value = '';
+    if (rxEl)    rxEl.value    = '';
+    _selectedCustomerId = null;
+    _billId    = null;
+    _cartDirty = false;
+    // Clear customer ID badge
+    var badge = document.getElementById('bill-cust-id-badge');
+    if (badge) { badge.style.display = 'none'; badge.textContent = ''; }
+    // Sync bill summary card
+    if (typeof syncCustomerStrip === 'function') syncCustomerStrip();
+    setEl('bill-number-display', 'New Bill · DRAFT');
+    var stateBadge = document.getElementById('bill-state-badge');
+    if (stateBadge) stateBadge.textContent = 'BILLING';
   }
+
+  window.showSavePrompt = function() {
+    var box = document.getElementById('pc-save-prompt');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'pc-save-prompt';
+      box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center';
+      document.body.appendChild(box);
+    }
+    var billLabel = _billId ? 'Bill #' + _billId : 'this bill';
+    box.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:24px 28px;width:min(360px,92vw);box-shadow:0 8px 40px rgba(0,0,0,.3)">'
+      + '<div style="font-size:15px;font-weight:700;margin-bottom:6px">Save changes?</div>'
+      + '<div style="font-size:12px;color:var(--tx2);margin-bottom:20px">You have unsaved changes to ' + esc(billLabel) + '. Save before leaving?</div>'
+      + '<div style="display:flex;flex-direction:column;gap:8px">'
+      + '<button id="ssp-save"    class="btn btnp"  style="width:100%">&#128190; Save Draft &amp; Go to Dashboard</button>'
+      + '<button id="ssp-nosave" class="btn btns"  style="width:100%">Leave without saving</button>'
+      + '<button id="ssp-cancel" class="btn" style="width:100%;background:var(--sur2);border:1px solid var(--bdl)">&#10005; Stay on this bill</button>'
+      + '</div></div>';
+    box.style.display = 'flex';
+    var close = function() { box.style.display = 'none'; };
+    document.getElementById('ssp-save').onclick = function() {
+      close();
+      _cartDirty = true;
+      saveBillThen(function(billId) {
+        toast('Draft saved — Bill #' + billId);
+        window.showScreen('dashboard', document.getElementById('tab-dashboard'));
+      });
+    };
+    document.getElementById('ssp-nosave').onclick = function() {
+      close();
+      _cart = []; renderCart();
+      resetPOSForm();
+      window.showScreen('dashboard', document.getElementById('tab-dashboard'));
+    };
+    document.getElementById('ssp-cancel').onclick = close;
+    box.onclick = function(e) { if (e.target === box) close(); };
+  };
+
+  window.cancelBill = function () {
+    if (!_cart.length && !_billId) { toast('Nothing to cancel', 'err'); return; }
+    // [FIX-2026-06-11-O] Different message based on whether bill is saved or not
+    var msg = _billId
+      ? 'Cancel Bill #' + _billId + '? This will permanently delete the bill and cannot be undone.'
+      : 'Clear the cart? All items will be removed.';
+    pcConfirm(msg, function() {
+      if (_billId) {
+        apiFetch('cancelBill', { billId: _billId, reason: 'Operator cancelled' })
+          .then(function (res) {
+            if (res && res.success) {
+              _cart = []; _cartDirty = false;
+              clearTimeout(window._autoDraftTimer);
+              renderCart();
+              resetPOSForm();
+              toast('Bill cancelled and removed');
+            } else {
+              toast('Failed to cancel bill', 'err');
+            }
+          });
+      } else {
+        _cart = []; _cartDirty = false;
+        clearTimeout(window._autoDraftTimer);
+        renderCart();
+        resetPOSForm();
+        toast('Cart cleared');
+      }
+    }); // pcConfirm cancelBill
+  };
+
+function saveBillThen(callback) {
+  if (!_cart.length) { toast('Add at least one item first', 'err'); return; }
+  // [FIX-2026-06-11-N] If bill exists but cart is dirty, update it on server first
+  if (_billId && !_cartDirty) { callback(_billId); return; }
+  if (_billId && _cartDirty) {
+    var updatePayload = {
+      billId: _billId,
+      items: _cart.map(function(item) {
+        return {
+          nDrugId:      item.id,      nBatchId:     item.batchId,
+          vDrugName:    item.name,    vBatchNumber: item.batch,
+          dExpiryDate:  item.exp,     nQty:         item.qty,
+          nMrp:         item.mrp,     nSellingPrice:item.mrp,
+          nDiscountPct: item.discPct, nGstPct:      item.gstPct,
+          nLineTotal:   item.lineTotal
+        };
+      })
+    };
+    // Also patch customer name/phone in case they changed since retrieve
+    var _cn = (document.getElementById('cust-name')  || {}).value || 'Walk-in';
+    var _cp = (document.getElementById('cust-phone') || {}).value || null;
+    updatePayload.vCustomerName  = _cn;
+    updatePayload.vCustomerPhone = _cp || null;
+    apiFetch('resyncItems', updatePayload)  // [FIX-2026-06-11-N] correct endpoint
+      .then(function(res) {
+        if (!res || !res.success) {
+          toast('Auto-save failed — changes may not be saved', 'warn');
+        }
+        _cartDirty = false;
+        callback(_billId);
+        setTimeout(function(){ if(typeof loadDashboard==='function') loadDashboard(); }, 800);
+      });
+    return;
+  }
+
+  var custName = (document.getElementById('cust-name') || {}).value || 'Walk-in';
+  var custPh   = (document.getElementById('cust-phone') || {}).value || null;
+
+  var payload = {
+    vBillNumber:    'BL-' + Date.now(),
+    vCustomerName:  custName,
+    vCustomerPhone: custPh || null,
+    nCounterId:     1,
+    items: _cart.map(function(item) {
+      return {
+        nDrugId:      item.id,
+        nBatchId:     item.batchId,
+        vDrugName:    item.name,
+        vBatchNumber: item.batch,
+        dExpiryDate:  item.exp,
+        nQty:         item.qty,
+        nMrp:         item.mrp,
+        nSellingPrice:item.mrp,
+        nDiscountPct: item.discPct,
+        nGstPct:      item.gstPct,
+        nLineTotal:   item.lineTotal
+      };
+    })
+  };
+
+  apiFetch('store', payload)
+    .then(function (res) {
+      if (!res || !res.success) {
+        toast((res && res.errors && res.errors[0]) || 'Failed to save bill', 'err');
+        return;
+      }
+      _billId = res.data.billId;
+      _cartDirty = false;  // [FIX-2026-06-11] bill saved, cart in sync
+      setEl('bill-number-display', 'Bill #' + _billId);
+      callback(_billId);
+      // [FIX-2026-06-11-M] Refresh dashboard
+      setTimeout(function(){ if(typeof loadDashboard==='function') loadDashboard(); }, 800);
+    });
+}
 
   /* ══════════════════════════════════════════════════════
      HELD BILLS
@@ -1579,19 +2361,59 @@ ob_start();
 
   window.holdSearch = function (val) { _holdSearch = val; loadHeldBills(); };
 
-  window.retrieveBill = function (billId) {
-    if (!confirm('Retrieve bill #' + billId + ' and load into POS?')) return;
+  // Shared retrieve logic used by both retrieveBill and dashBillClick
+  window._doRetrieveBill = function(billId) {
     apiFetch('retrieveBill', { billId: billId })
       .then(function (res) {
-        if (res && res.success) {
-          _billId = billId;
-          setEl('bill-number-display', 'Bill #' + billId + ' (retrieved)');
-          toast('✓ Bill retrieved — continue billing');
-          showScreen('pos', document.getElementById('tab-pos'));
-        } else {
+        if (!res || !res.success) {
           toast((res && res.errors && res.errors[0]) || 'Failed to retrieve bill', 'err');
+          return;
         }
+        var bill  = (res.data && res.data.bill)  ? res.data.bill  : {};
+        var items = (res.data && res.data.items) ? res.data.items : [];
+        _cart = items.map(function(it) {
+          return {
+            id:       it.nDrugId,
+            name:     it.vDrugName || '',
+            form:     it.vDosageForm || it.vForm || it.vDrugForm || it.dosage_form || '',
+            batchId:  it.nBatchId,
+            batch:    it.vBatchNumber || '—',
+            exp:      it.dExpiryDate  || '—',
+            qty:      (function(q){ var n=parseFloat(q)||1; return n>999 ? Math.round(n/100) : n; })(it.nQty),
+            mrp:      parseFloat(it.nMrp)     || 0,
+            discPct:  parseFloat(it.nDiscountPct) || 0,
+            gstPct:   parseFloat(it.nGstPct)  || 0,
+            lineTotal:parseFloat(it.nLineTotal) || 0,
+            stockQty: it.nStockQty ? parseInt(it.nStockQty) : null
+          };
+        });
+        _billId = billId;
+        _cartDirty = false;
+        delete _rejectedBillIds[String(billId)]; delete _rejectedBillIds[billId]; _saveRejectedIds();
+        setEl('bill-number-display', 'Bill #' + billId + ' (retrieved)');
+
+        // ── Populate ALL customer fields from retrieved bill ──────────────
+        var nameEl  = document.getElementById('cust-name');
+        var phoneEl = document.getElementById('cust-phone');
+        var rxEl    = document.getElementById('cust-rx');
+        if (nameEl)  nameEl.value  = bill.vCustomerName  || 'Walk-in Customer';
+        if (phoneEl) phoneEl.value = bill.vCustomerPhone || '';
+        if (rxEl)    rxEl.value    = bill.vDoctorName    || bill.vRxNumber || '';
+        _selectedCustomerId = bill.nCustomerId || null;
+        // Sync the bill summary card right panel
+        if (typeof syncCustomerStrip === 'function') syncCustomerStrip();
+        // ─────────────────────────────────────────────────────────────────
+
+        renderCart();
+        toast('Bill retrieved — ' + (_cart.length || 'no') + ' item(s) loaded');
+        window.showScreen('pos', document.getElementById('tab-pos'));
       });
+  };
+
+  window.retrieveBill = function (billId) {
+    pcConfirm('Retrieve bill #' + billId + ' into POS to continue editing?', function() {
+      window._doRetrieveBill(billId);  // [FIX-2026-06-11-L]
+    });
   };
 
   /* ══════════════════════════════════════════════════════
@@ -1614,10 +2436,11 @@ ob_start();
           list.innerHTML = '<div style="text-align:center;padding:24px;color:var(--tx3);font-size:12px">✓ No bills in verification queue</div>';
           return;
         }
-        list.innerHTML = items.map(function (item) {
-          var cls = item.nVerificationStatus === 'RESUBMITTED' ? 'bs-billing' : 'bs-verify';
-          return '<div class="verify-card" onclick="selectVerifyBill(' + item.nBillId + ',' + JSON.stringify(item).replace(/</g,'\\u003c') + ')">'
-            + '<div class="vc-hd"><span style="font-size:16px">🧾</span>'
+        _verifyQueueCache = [];
+        list.innerHTML = items.map(function (item, idx) {
+          _verifyQueueCache.push(item);
+		var cls = item.nVerificationStatus === 'RESUBMITTED' ? 'bs-billing' : 'bs-verify';
+		return '<div class="verify-card" onclick="selectVerifyBill(' + item.nBillId + ',' + idx + ')">'     + '<div class="vc-hd"><span style="font-size:16px">🧾</span>'
             + '<span class="vc-no">' + esc(item.vBillNumber || 'Bill #' + item.nBillId) + '</span>'
             + '<span class="bill-state-pill ' + cls + '">' + esc(item.nVerificationStatus) + '</span>'
             + '<span class="vc-time">' + esc(item.dSentAt || '—') + '</span></div>'
@@ -1628,7 +2451,8 @@ ob_start();
       .catch(function () { list.innerHTML = '<div style="padding:14px;color:var(--err)">Network error.</div>'; });
   }
 
-  window.selectVerifyBill = function (billId, item) {
+  window.selectVerifyBill = function (billId, itemIdx) {
+  var item = _verifyQueueCache[itemIdx] || {};
     _verifyBillId = billId;
     document.querySelectorAll('#verify-queue-list .verify-card').forEach(function (c) { c.style.borderColor = 'var(--bdl)'; });
     event.currentTarget && (event.currentTarget.style.borderColor = 'var(--ph)');
@@ -1636,7 +2460,7 @@ ob_start();
     setEl('verify-bill-sub', (item.vBillNumber || 'Bill #' + billId) + ' · by ' + (item.vCreatedByName || 'operator'));
 
     // Load bill items
-    fetch(BASE_URL + '/billing/view?billId=' + billId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    fetch(BASE_URL + '/billing/view?billId=' + billId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })  // [FIX-2026-06-11-G]
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res || !res.success) return;
@@ -1650,12 +2474,13 @@ ob_start();
     document.getElementById('verify-actions').style.display = '';
     document.getElementById('reject-form-card').style.display = 'none';
     setEl('verify-bill-total', fmt(item.nGrandTotal));
-    setEl('verify-checked-count', '0 of ' + (item.nItemsCount || '?'));
+    setEl('verify-checked-count', '0 of …');  // updated after items load
   };
 
   function renderVerifyItems(items, bill) {
     var list = document.getElementById('verify-items-list');
     if (!list) return;
+    setEl('verify-checked-count', '0 of ' + items.length);  // [FIX-2026-06-11-I] set real count
     if (!items.length) {
       list.innerHTML = '<div style="padding:14px;color:var(--tx3);font-size:12px;text-align:center">No items found for this bill</div>';
       return;
@@ -1690,7 +2515,7 @@ ob_start();
 
   window.approveBill = function () {
     if (!_verifyBillId) { toast('Select a bill first', 'err'); return; }
-    if (!confirm('Approve bill and send to payment?')) return;
+    pcConfirm('Approve bill and send to payment?', function() {
     apiFetch('approveBill', { billId: _verifyBillId })
       .then(function (res) {
         if (res && res.success) {
@@ -1703,6 +2528,7 @@ ob_start();
           toast((res && res.errors && res.errors[0]) || 'Failed to approve bill', 'err');
         }
       });
+    }); // pcConfirm approveBill
   };
 
   window.toggleRejectForm = function () {
@@ -1710,18 +2536,70 @@ ob_start();
     card.style.display = card.style.display === 'none' ? '' : 'none';
   };
 
+  // [FIX-2026-06-11] Right-side slide panel for rejection reason
+  window.openRejectPanel = window.openRejectPopup = function () {
+    if (!_verifyBillId) { toast('Select a bill first', 'err'); return; }
+    var panel = document.getElementById('reject-slide-panel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'reject-slide-panel';
+      panel.style.cssText = 'position:fixed;top:0;right:0;bottom:0;width:320px;background:var(--sur);box-shadow:-4px 0 24px rgba(0,0,0,.18);z-index:1500;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s ease';
+      panel.innerHTML = '<div style="padding:14px 16px;border-bottom:1px solid var(--bdl);display:flex;align-items:center;justify-content:space-between">'
+        + '<span style="font-size:14px;font-weight:700;color:var(--err)">&#10007; Reject Bill</span>'
+        + '<button style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--tx3)" onclick="window.closeRejectPanel()">&#10005;</button>'
+        + '</div>'
+        + '<div style="padding:16px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px">'
+        + '<div class="fgrp"><label class="flbl" style="font-size:11px">Severity</label>'
+        + '<select class="fi" id="panel-reject-severity"><option value="LOW">Low — minor correction</option>'
+        + '<option value="MEDIUM" selected>Medium — biller must correct</option>'
+        + '<option value="HIGH">High — Manager approval needed</option>'
+        + '<option value="CRITICAL">Critical — block bill</option></select></div>'
+        + '<div class="fgrp"><label class="flbl" style="font-size:11px">Reason <span style="color:var(--err)">*</span></label>'
+        + '<textarea class="fi" id="panel-reject-reason" rows="5" style="width:100%;resize:vertical" placeholder="Batch mismatch, expired stock, wrong qty&#8230;"></textarea>'
+        + '</div></div>'
+        + '<div style="padding:12px 16px;border-top:1px solid var(--bdl);display:flex;flex-direction:column;gap:8px">'
+        + '<button class="btn-danger" onclick="window.rejectBillConfirm()">&#10007; Confirm Rejection</button>'
+        + '<button class="btn btns" onclick="window.closeRejectPanel()">Cancel</button>'
+        + '</div>';
+      document.body.appendChild(panel);
+    }
+    var ta = document.getElementById('panel-reject-reason');
+    if (ta) ta.value = '';
+    panel.style.display = 'flex';
+    requestAnimationFrame(function() { panel.style.transform = 'translateX(0)'; });
+    setTimeout(function(){ if(ta) ta.focus(); }, 260);
+  };
+  window.closeRejectPanel = window.closeRejectPopup = function() {
+    var p = document.getElementById('reject-slide-panel');
+    if (!p) return;
+    p.style.transform = 'translateX(100%)';
+    setTimeout(function(){ p.style.display = 'none'; }, 260);
+  };
+  // [END FIX-2026-06-11]
+
   window.rejectBillConfirm = function () {
     if (!_verifyBillId) { toast('Select a bill first', 'err'); return; }
-    var reason   = (document.getElementById('reject-reason') || {}).value || '';
-    var severity = (document.getElementById('reject-severity') || {}).value || 'MEDIUM';
+    // [FIX-2026-06-11] Read from popup fields first, fallback to inline fields
+    var reason   = (document.getElementById('panel-reject-reason') || document.getElementById('reject-reason') || {}).value || '';
+    var severity = (document.getElementById('panel-reject-severity') || document.getElementById('reject-severity') || {}).value || 'MEDIUM';
     if (!reason.trim()) { toast('Please enter a rejection reason', 'err'); return; }
     apiFetch('rejectBill', { billId: _verifyBillId, vReason: reason, nSeverity: severity })
       .then(function (res) {
         if (res && res.success) {
-          toast('✗ Bill rejected — returned to biller for correction');
+          toast('Bill rejected — returned to biller for correction');
+          // [FIX-2026-06-11-H] Store rejected bill with state from backend response
+          var rejId = String(_verifyBillId);
+          _rejectedBillIds[rejId] = res.data && res.data.nBillState ? res.data.nBillState : 'VERIFICATION_REJECTED';
+          _saveRejectedIds();
+          // [FIX-2026-06-11-K] Cache reason immediately so tooltip shows without fetch
+          if (res.data && res.data.vReason) {
+            _rejTipCache = _rejTipCache || {};
+            _rejTipCache[rejId] = res.data.vReason + (res.data.nSeverity ? ' [' + res.data.nSeverity + ']' : '');
+          }
           _verifyBillId = null;
-          document.getElementById('reject-reason').value = '';
-          document.getElementById('reject-form-card').style.display = 'none';
+          window.closeRejectPanel();
+          var rr = document.getElementById('reject-reason'); if(rr) rr.value = '';
+          var rf = document.getElementById('reject-form-card'); if(rf) rf.style.display = 'none';
           document.getElementById('verify-totals').style.display = 'none';
           document.getElementById('verify-actions').style.display = 'none';
           loadVerifyQueue();
@@ -1741,32 +2619,45 @@ ob_start();
     apiFetch('deliveryQueue', { status: 'PENDING', page: 1, perPage: 25 }, 'GET')
       .then(function (res) {
         if (!res || !res.success) { list.innerHTML = '<div style="padding:14px;color:var(--err)">Failed to load delivery queue.</div>'; return; }
-        var items = (res.data && res.data.queue) ? res.data.queue : [];
-        var total = (res.data && res.data.total) ? res.data.total : items.length;
+        var items = (res.data && Array.isArray(res.data.queue)) ? res.data.queue
+                  : (Array.isArray(res.data)) ? res.data : [];
+        var total = (res.data && res.data.total != null) ? res.data.total : items.length;
         setEl('delivery-ready-count', total);
         setEl('delivery-list-count',  total);
         if (!items.length) {
           list.innerHTML = '<div style="text-align:center;padding:24px;color:var(--tx3);font-size:12px">✓ No bills pending delivery</div>';
           return;
         }
-        list.innerHTML = items.map(function (item) {
+        window._deliveryQueue = items;
+        list.innerHTML = items.map(function (item, idx) {
+          var billId      = item.nBillId || item.nId;
           var borderColor = item.nDeliveryStatus === 'VERIFIED' ? 'var(--ok)' : 'var(--bdl)';
-          return '<div class="verify-card" style="border-left:3px solid ' + borderColor + '" onclick="selectDeliveryBill(' + item.nBillId + ',' + JSON.stringify(item).replace(/</g,'\\u003c') + ')">'
+          return '<div class="verify-card" style="border-left:3px solid ' + borderColor + ';cursor:pointer" onclick="selectDeliveryBill(' + idx + ')">'
             + '<div class="vc-hd"><span style="font-size:16px">📤</span>'
-            + '<span class="vc-no">' + esc(item.vBillNumber || 'Bill #' + item.nBillId) + '</span>'
+            + '<span class="vc-no">' + esc(item.vBillNumber || 'Bill #' + billId) + '</span>'
             + statePill('PAID')
-            + '<span class="vc-time">' + esc(item.dVerifiedAt || '—') + '</span></div>'
+            + '<span class="vc-time">' + esc(item.dBillCreatedAt ? item.dBillCreatedAt.slice(11,16) : '—') + '</span></div>'
             + '<div style="font-size:11px;color:var(--tx2)">👤 <b>' + esc(item.vCustomerName || '—') + '</b></div>'
+            + '<div style="font-size:10px;color:var(--tx3);margin-top:2px">₹' + fmt(item.nGrandTotal || 0) + ' · ' + (item.nItemsBillCount || '?') + ' items</div>'
             + '</div>';
-        }).join('');
+        }).join('')
       })
       .catch(function () { list.innerHTML = '<div style="padding:14px;color:var(--err)">Network error.</div>'; });
   }
 
-  window.selectDeliveryBill = function (billId, item) {
+  window.selectDeliveryBill = function (idx) {
+    var item   = (window._deliveryQueue || [])[idx];
+    if (!item) return;
+    var billId = item.nBillId || item.nId;   // nBillId from JOIN, fallback nId
     _deliveryBillId = billId;
+
+    // Highlight selected card
+    document.querySelectorAll('#delivery-queue-list .verify-card').forEach(function(c,i){
+      c.classList.toggle('selected', i === idx);
+    });
+
     setEl('delivery-bill-sub', item.vBillNumber || 'Bill #' + billId);
-    setEl('delivery-bill-total', fmt(item.nGrandTotal));
+    setEl('delivery-bill-total', '₹' + fmt(item.nGrandTotal || 0));
     var custStrip = document.getElementById('delivery-cust-strip');
     if (custStrip) custStrip.style.display = '';
     setEl('delivery-cust-name',  item.vCustomerName  || 'Walk-in');
@@ -1811,10 +2702,10 @@ ob_start();
     if (!_deliveryBillId) { toast('Select a bill first', 'err'); return; }
     var total   = document.querySelectorAll('#delivery-items-list .vchk').length;
     var checked = document.querySelectorAll('#delivery-items-list .vchk.on').length;
-    if (checked < total) {
-      if (!confirm('Not all items verified (' + checked + '/' + total + '). Mark as delivered anyway?')) return;
-    }
-    apiFetch('markDelivered', { billId: _deliveryBillId })
+    var doDeliver = function() {
+      apiFetch('verifyDelivery', { billId: _deliveryBillId, nItemsVerified: checked })
+        .then(function () {
+          apiFetch('markDelivered', { billId: _deliveryBillId })
       .then(function (res) {
         if (res && res.success) {
           toast('✓ Bill marked as delivered to customer');
@@ -1824,14 +2715,20 @@ ob_start();
           loadDeliveryQueue();
         } else {
           toast((res && res.errors && res.errors[0]) || 'Failed to mark as delivered', 'err');
-        }
-      });
+          }
+        });
+        });
+    }; // doDeliver
+    if (total > 0 && checked < total) {
+      pcConfirm('Only ' + checked + ' of ' + total + ' items checked. Mark as delivered anyway?', doDeliver);
+    } else {
+      doDeliver();
+    }
   };
 
   window.rejectDelivery = function () {
     if (!_deliveryBillId) { toast('Select a bill first', 'err'); return; }
-    var reason = prompt('Reason for rejection (qty mismatch, damaged, etc.):');
-    if (!reason) return;
+    pcPrompt('Reason for rejection (qty mismatch, damaged, etc.):', '', function(reason) {
     apiFetch('rejectDelivery', { billId: _deliveryBillId, vReason: reason })
       .then(function (res) {
         if (res && res.success) {
@@ -1844,176 +2741,568 @@ ob_start();
           toast((res && res.errors && res.errors[0]) || 'Failed to reject delivery', 'err');
         }
       });
+    }); // pcPrompt rejectDelivery
   };
 
   /* ══════════════════════════════════════════════════════
-     ALL BILLS / HISTORY
+     BILLS (Sales History)
      ══════════════════════════════════════════════════════ */
-  var _billsSort = 'dCreatedAt', _billsSortDir = 'desc', _billsSearchTimer = null;
+
+  var _billsState   = '';
+  var _billsSearch  = '';
+  var _billsPage    = 1;
 
   function loadBills() {
     var tbody = document.getElementById('bills-tbody');
     if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">🧾</div><div class="empty-state-ttl">Loading bills…</div></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--tx3)">Loading…</td></tr>';
 
-    var params = { page: _billsPage, perPage: 25, filter: {} };
-    if (_billsState && _billsState !== 'today') params.filter.state = _billsState;
+    var params = { page: _billsPage, perPage: 25 };
+    if (_billsState && _billsState !== 'today') params.state = _billsState;
     if (_billsState === 'today') {
-      var today = new Date().toISOString().split('T')[0];
-      params.filter.dateFrom = today;
-      params.filter.dateTo   = today;
+      var today = new Date().toISOString().slice(0,10);
+      params.date_from = today; params.date_to = today;
     }
+    if (_billsSearch) params.q = _billsSearch;
 
     apiFetch('index', params, 'GET')
       .then(function (res) {
-        if (!res || !res.success) { tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">⚠</div><div class="empty-state-ttl">Failed to load bills</div></div></td></tr>'; return; }
-        var bills = (res.data && res.data.bills) ? res.data.bills : [];
-        var pg    = (res.data && res.data.pagination) ? res.data.pagination : {};
-
-        if (!bills.length) {
-          tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">🧾</div><div class="empty-state-ttl">No bills found</div><div class="empty-state-sub">Try adjusting your filters</div></div></td></tr>';
-        } else {
-          tbody.innerHTML = bills.map(function (b) {
-            var rowCls = b.nBillState === 'HELD' ? 'row-locked' : b.nBillState === 'PARTIALLY_PAID' ? 'row-warn' : b.nBillState === 'CANCELLED' ? 'row-err' : '';
-            var due = parseFloat(b.nPendingAmount || 0);
-            return '<tr class="' + rowCls + '">'
-              + '<td><span class="bill-no">' + esc(b.vBillNumber || '—') + '</span></td>'
-              + '<td>' + esc(b.vCustomerName || 'Walk-in') + '</td>'
-              + '<td class="amount-big">' + fmt(b.nGrandTotal) + '</td>'
-              + '<td class="paid-amt">' + fmt(b.nAmountPaid) + '</td>'
-              + '<td>' + (due > 0 ? '<span class="due-amt">' + fmt(due) + '</span>' : '—') + '</td>'
-              + '<td>' + statePill(b.nBillState) + '</td>'
-              + '<td style="font-size:11px;color:var(--tx3)">' + esc(b.dCreatedAt || '—') + '</td>'
-              + '<td><button class="ract" onclick="viewBillDetail(' + b.nId + ')" title="View detail">⋯</button></td>'
-              + '</tr>';
-          }).join('');
+        if (!res || !res.success) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--err)">Failed to load bills</td></tr>';
+          return;
         }
-
-        var total = pg.total || 0;
-        setEl('bills-foot-info', 'Showing ' + bills.length + ' of ' + total + ' bills');
-        buildPagination('bills-pgn', pg.total || 0, _billsPage, pg.per_page || 25, function (p) { _billsPage = p; loadBills(); });
+        // Controller returns: { data: { bills: [...], pagination: { total } } }
+        var rows  = (res.data && res.data.bills)      ? res.data.bills
+                  : (Array.isArray(res.data))          ? res.data : [];
+        var total = (res.data && res.data.pagination)  ? res.data.pagination.total : rows.length;
+        var foot  = document.getElementById('bills-foot-info');
+        if (foot) foot.textContent = total + ' bill' + (total !== 1 ? 's' : '');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--tx3)">🧾 No bills found</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(function (b) {
+          return '<tr onclick="loadBillDetail(' + b.nId + ')" style="cursor:pointer">'
+            + '<td><strong>' + esc(b.vBillNumber || '#' + b.nId) + '</strong></td>'
+            + '<td>' + esc(b.vCustomerName || 'Walk-in') + '</td>'
+            + '<td style="text-align:right">₹' + fmt(b.nGrandTotal) + '</td>'
+            + '<td style="text-align:right">₹' + fmt(b.nAmountPaid) + '</td>'
+            + '<td style="text-align:right;color:' + (parseFloat(b.nPendingAmount) > 0 ? 'var(--err)' : 'var(--ok)') + '">₹' + fmt(b.nPendingAmount) + '</td>'
+            + '<td>' + (function(){ var rid=String(b.nId); var rs=_rejectedBillIds[rid]; return statePill(rs && b.nBillState==='BILLING' ? (typeof rs==='string'?rs:'VERIFICATION_REJECTED') : (b.nVerificationStatus==='REJECTED'&&b.nBillState==='BILLING'?'VERIFICATION_REJECTED':b.nBillState)); })() + '</td>'  // [FIX-2026-06-11-H]
+            + '<td style="font-size:10px;color:var(--tx3)">' + esc(b.dCreatedAt ? b.dCreatedAt.slice(0,16) : '—') + '</td>'
+            + '<td class="td-actions"><button onclick="event.stopPropagation();loadBillDetail(' + b.nId + ')" class="action-link">👁</button></td>'
+            + '</tr>';
+        }).join('');
       })
-      .catch(function () { tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">⚠</div><div class="empty-state-ttl">Network error</div></div></td></tr>'; });
+      .catch(function () {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--err)">⚠️ Network error</td></tr>';
+      });
   }
+
+  // ── Named helpers for bill detail buttons (no inline quote issues) ─────────
+  window.printBill = function(id) {
+    window.open(BASE_URL + '/billing/printReceipt?billId=' + id, '_blank');
+  };
+  // ── Rejection reason tooltip  [FIX-2026-06-11-K] ──────────────────────────
+  var _rejTipCache = {};  // billId → reason string
+  window.showRejTip = function(e, row) {
+    if (row.dataset.state !== 'VERIFICATION_REJECTED') return;
+    var billId = row.dataset.bid;
+    var tip = document.getElementById('rej-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'rej-tip';
+      tip.style.cssText = 'position:fixed;z-index:3000;background:#2d2d2d;color:#fff;font-size:11px;border-radius:8px;padding:8px 12px;max-width:260px;line-height:1.5;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.3);display:none';
+      document.body.appendChild(tip);
+    }
+    var show = function(reason) {
+      tip.innerHTML = '<div style="font-weight:700;color:#ffc;margin-bottom:4px">✕ Rejected by Verifier</div>'
+        + (reason ? '<div>' + esc(reason) + '</div>' : '<div style="color:#aaa">No reason recorded</div>');
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 280) + 'px';
+      tip.style.top  = (e.clientY - 10) + 'px';
+    };
+    if (_rejTipCache[billId] !== undefined) {
+      show(_rejTipCache[billId]); return;
+    }
+    // Lazy-fetch rejection reason from bill view
+    _rejTipCache[billId] = '';  // mark as fetching
+    show('Loading…');
+    fetch(BASE_URL + '/billing/view?billId=' + billId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function(r){ return r.json(); })
+      .then(function(res) {
+        var bill   = (res && res.data && res.data.bill)  ? res.data.bill  : (res && res.data ? res.data : {});
+        var verif  = (res && res.data && res.data.verification) ? res.data.verification : {};
+        // [FIX-2026-06-11-K] Read rejection reason from verification record
+        var reason = verif.reason || verif.vReason || bill.vRejectionReason || bill.vRejectionNotes || bill.vNotes || '';
+        var severity = verif.severity || '';
+        var display  = reason ? (reason + (severity ? ' [' + severity + ']' : '')) : '';
+        _rejTipCache[billId] = display;
+        show(display);
+      })
+      .catch(function(){ _rejTipCache[billId] = ''; show(''); });
+  };
+  window.hideRejTip = function() {
+    var tip = document.getElementById('rej-tip');
+    if (tip) tip.style.display = 'none';
+  };
+  // ─────────────────────────────────────────────────────────────────────────
+
+  window.closeBillDetail = function() {
+    var p = document.getElementById('dash-bill-detail');
+    if (p) { p.style.display = 'none'; }
+  };
+  // ─────────────────────────────────────────────────────────────────────────
+
+  // States that mean the bill is still editable / in-progress
+  var _editableStates = ['DRAFT','HELD','BILLING','IN_PROGRESS','VERIFICATION_REJECTED'];
+
+  window.loadBillDetail = function (billId) {
+    // Just navigate to bills screen (used by bills-list eye button)
+    window.showScreen('bills', document.getElementById('tab-bills'));
+  };
+
+  // Dashboard row click — smart routing based on bill state
+  window.dashBillClick = function (row) {
+    var billId = row.dataset.bid;
+    var state  = row.dataset.state;
+
+    if (_editableStates.indexOf(state) !== -1) {
+      // Editable bill — retrieve into POS  [FIX-2026-06-11-J]
+      var _msg = state === 'VERIFICATION_REJECTED'
+        ? 'Bill was rejected by verifier. Load into POS to correct and resubmit?'
+        : 'Load bill #' + billId + ' into POS to continue editing?';
+      pcConfirm(_msg, function() {
+        // [FIX-2026-06-11-L] Use retrieveBill which correctly loads items into cart
+        window._doRetrieveBill(billId);
+      }); // pcConfirm dashBillClick
+      return;
+    }
+
+    if (state === 'PENDING_VERIFICATION' || state === 'IN_VERIFICATION') {
+      window.showScreen('verify', document.getElementById('tab-verify'));
+      return;
+    }
+    if (state === 'PAYMENT_READY' || state === 'PARTIALLY_PAID') {
+      window.showScreen('payment', document.getElementById('tab-payment'));
+      return;
+    }
+    if (state === 'IN_DELIVERY') {
+      window.showScreen('delivery', document.getElementById('tab-delivery'));
+      return;
+    }
+
+    // Completed bill (PAID, CANCELLED, etc.) — show inline bill view
+    var panel = document.getElementById('dash-bill-detail');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'dash-bill-detail';
+      panel.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center';
+      panel.addEventListener('click', function(e){ if(e.target===panel) panel.style.display='none'; });
+      document.body.appendChild(panel);
+    }
+    panel.style.display = 'flex';
+    panel.innerHTML = '<div style="background:var(--sur);border-radius:14px;width:min(560px,95vw);max-height:88vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.25);padding:20px;text-align:center;color:var(--tx3)">Loading&#8230;</div>';
+
+    fetch(BASE_URL + '/billing/view?billId=' + billId, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function(r){ return r.json(); })
+      .then(function(res) {
+        if (!res || !res.success) {
+          panel.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:24px;color:var(--err)">Could not load bill.</div>';
+          return;
+        }
+        var b     = (res.data && res.data.bill)  ? res.data.bill  : res.data;
+        var items = (res.data && res.data.items) ? res.data.items : (b.items || []);
+        panel.innerHTML = '<div style="background:var(--sur);border-radius:14px;width:min(560px,95vw);max-height:88vh;overflow-y:auto">'
+          + '<div class="bill-hd" style="padding:12px 16px;border-radius:14px 14px 0 0">'
+          + '<div class="bill-hd-l">'
+          + '<div class="bill-hd-ttl">' + esc(b.vBillNumber || '#' + billId) + '</div>'
+          + '<div class="bill-hd-sub">' + esc(b.dCreatedAt || '') + '</div>'
+          + '</div>' + statePill(b.nBillState) + '</div>'
+          + '<div style="padding:10px 16px;border-bottom:1px solid var(--bdl);font-size:12px;color:var(--tx2)">'
+          + '&#128100; ' + esc(b.vCustomerName || 'Walk-in')
+          + (b.vCustomerPhone ? ' &nbsp;&middot;&nbsp; &#128222; ' + esc(b.vCustomerPhone) : '')
+          + (b.vDoctorName    ? '<br>&#129658; Dr. ' + esc(b.vDoctorName) : '')
+          + '</div>'
+          + '<table class="pc-table" style="font-size:11px"><thead><tr><th>Drug</th><th>Batch</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead><tbody>'
+          + (items.length ? items.map(function(it){
+              return '<tr>'
+                + '<td>' + esc(it.vDrugName || '—') + '</td>'
+                + '<td style="font-family:monospace;font-size:10px">' + esc(it.vBatchNumber || '—') + '</td>'
+                + '<td>' + esc(it.nQty) + '</td>'
+                + '<td>&#8377;' + fmt(it.nRate || it.nMrp || it.nSellingPrice) + '</td>'
+                + '<td style="font-weight:600">&#8377;' + fmt(it.nLineTotal) + '</td>'
+                + '</tr>';
+            }).join('') : '<tr><td colspan="5" style="text-align:center;padding:12px;color:var(--tx3)">No items</td></tr>')
+          + '</tbody></table>'
+          + '<div style="padding:10px 16px;font-size:12px;border-top:1px solid var(--bdl)">'
+          + '<div style="display:flex;justify-content:space-between;padding:2px 0"><span>Subtotal</span><span>&#8377;' + fmt(b.nSubTotal) + '</span></div>'
+          + (parseFloat(b.nDiscountAmount) > 0 ? '<div style="display:flex;justify-content:space-between;color:var(--ok)"><span>Discount</span><span>- &#8377;' + fmt(b.nDiscountAmount) + '</span></div>' : '')
+          + '<div style="display:flex;justify-content:space-between;padding:2px 0"><span>GST</span><span>&#8377;' + fmt(b.nGstAmount) + '</span></div>'
+          + '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:14px;font-weight:700;border-top:1px dashed var(--bdl);margin-top:3px"><span>Grand Total</span><span style="color:var(--ok)">&#8377;' + fmt(b.nGrandTotal) + '</span></div>'
+          + '</div>'
+          + '<div style="padding:10px 16px;border-top:1px solid var(--bdl);display:flex;gap:8px">'
+          + '<button class="btn btns" data-bid="' + billId + '" onclick="window.printBill(this.dataset.bid)">&#128424; Reprint</button>'
+          + '<button class="btn btns" style="margin-left:auto" onclick="window.closeBillDetail()">&#10005; Close</button>'
+          + '</div>'
+          + '</div>';
+      })
+      .catch(function(){
+        panel.innerHTML = '<div style="background:var(--sur);border-radius:14px;padding:24px;color:var(--err)">Network error.</div>';
+      });
+  };
+
 
   window.billsFilterClick = function (el, state) {
     document.querySelectorAll('#bills-filter-tabs .pill').forEach(function (p) { p.classList.remove('on'); });
-    el.classList.add('on');
+    if (el) el.classList.add('on');
     _billsState = state;
     _billsPage  = 1;
     loadBills();
   };
 
   window.billsSearch = function (val) {
-    clearTimeout(_billsSearchTimer);
-    _billsSearchTimer = setTimeout(function () {
-      _billsPage = 1; loadBills();
-    }, 300);
-  };
-
-  window.billsSort = function (th, key) {
-    if (_billsSort === key) { _billsSortDir = _billsSortDir === 'asc' ? 'desc' : 'asc'; }
-    else { _billsSort = key; _billsSortDir = 'asc'; }
-    _billsPage = 1;
-    document.querySelectorAll('.sort-ico').forEach(function (ico) { ico.textContent = '↕'; });
-    var ico = th.querySelector('.sort-ico');
-    if (ico) ico.textContent = _billsSortDir === 'desc' ? '↓' : '↑';
+    _billsSearch = (val || '').trim();
+    _billsPage   = 1;
     loadBills();
-  };
-
-  window.viewBillDetail = function (billId) {
-    toast('Bill detail view — coming soon (Bill #' + billId + ')');
   };
 
   /* ══════════════════════════════════════════════════════
      CANCELLATIONS
      ══════════════════════════════════════════════════════ */
+
+  var _cancelPage = 1;
+
   function loadCancellations() {
     var tbody = document.getElementById('cancel-tbody');
     if (!tbody) return;
-    apiFetch('index', { filter: { state: 'CANCELLED' }, page: 1, perPage: 25 }, 'GET')
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--tx3)">Loading…</td></tr>';
+
+    apiFetch('index', { state: 'CANCELLED', page: _cancelPage, perPage: 25 }, 'GET')
       .then(function (res) {
-        if (!res || !res.success) return;
-        var bills = (res.data && res.data.bills) ? res.data.bills : [];
-        if (!bills.length) {
-          tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="empty-state-ico">❌</div><div class="empty-state-ttl">No cancellations found</div></div></td></tr>';
+        if (!res || !res.success) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--err)">Failed to load</td></tr>';
           return;
         }
-        tbody.innerHTML = bills.map(function (b) {
+        var rows = (res.data && res.data.bills) ? res.data.bills
+                 : (Array.isArray(res.data))     ? res.data : [];
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--tx3)">❌ No cancellations</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(function (b) {
           return '<tr>'
-            + '<td><span class="bill-no">' + esc(b.vBillNumber || '—') + '</span></td>'
+            + '<td><strong>' + esc(b.vBillNumber || '#' + b.nId) + '</strong></td>'
             + '<td>' + esc(b.vCustomerName || 'Walk-in') + '</td>'
-            + '<td>' + esc(b.vNotes || '—') + '</td>'
-            + '<td class="amount-big">' + fmt(b.nGrandTotal) + '</td>'
-            + '<td style="font-size:11px;color:var(--tx3)">' + esc(b.dCreatedAt || '—') + '</td>'
+            + '<td style="font-size:11px;color:var(--tx3)">' + esc(b.vNotes || '—') + '</td>'
+            + '<td style="text-align:right">₹' + fmt(b.nGrandTotal) + '</td>'
+            + '<td style="font-size:10px;color:var(--tx3)">' + esc(b.dCreatedAt ? b.dCreatedAt.slice(0,16) : '—') + '</td>'
             + '</tr>';
         }).join('');
-        setEl('cancel-foot-info', bills.length + ' cancellation' + (bills.length !== 1 ? 's' : ''));
       })
-      .catch(function () {});
+      .catch(function () {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--err)">⚠️ Network error</td></tr>';
+      });
   }
 
   /* ══════════════════════════════════════════════════════
-     SETTINGS
+     PAYMENT COLLECTION
      ══════════════════════════════════════════════════════ */
-  window.saveSettings = function () {
-    toast('⚙️ Settings saved — restart may be required', 'ok');
-  };
 
-  /* ══════════════════════════════════════════════════════
-     PAGINATION BUILDER
-     ══════════════════════════════════════════════════════ */
-  function buildPagination(containerId, total, currentPage, perPage, onPageClick) {
-    var container = document.getElementById(containerId);
-    if (!container) return;
-    var totalPages = Math.ceil(total / perPage) || 1;
-    if (totalPages <= 1) { container.innerHTML = ''; return; }
-    var html = '';
-    html += '<button class="pgb" ' + (currentPage <= 1 ? 'disabled' : '') + ' onclick="(' + onPageClick.toString() + ')(' + (currentPage - 1) + ')">‹</button>';
-    for (var i = 1; i <= Math.min(totalPages, 7); i++) {
-      html += '<button class="pgb' + (i === currentPage ? ' on' : '') + '" onclick="(' + onPageClick.toString() + ')(' + i + ')">' + i + '</button>';
-    }
-    if (totalPages > 7) html += '<button class="pgb" disabled>…</button><button class="pgb" onclick="(' + onPageClick.toString() + ')(' + totalPages + ')">' + totalPages + '</button>';
-    html += '<button class="pgb" ' + (currentPage >= totalPages ? 'disabled' : '') + ' onclick="(' + onPageClick.toString() + ')(' + (currentPage + 1) + ')">›</button>';
-    container.innerHTML = html;
+  window.loadPaymentQueue = function() {
+    var tbody = document.getElementById('pay-queue-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">💰</div><div class="empty-state-ttl">Loading…</div></div></td></tr>';
+
+    apiFetch('paymentQueue', { page: 1, perPage: 50 }, 'GET')
+      .then(function (res) {
+        if (!res || !res.success) { tbody.innerHTML = '<tr><td colspan="8">Failed to load</td></tr>'; return; }
+        var queue = res.data.queue || [];
+        // Filter by tab if set
+        if (_payFilter) queue = queue.filter(function (b) { return b.nBillState === _payFilter; });
+
+        // Badge
+        var badge = document.getElementById('badge-payment');
+        if (badge) badge.textContent = (res.data.total || 0);
+
+        if (!queue.length) {
+          tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ico">✅</div><div class="empty-state-ttl">No bills awaiting payment</div></div></td></tr>';
+          document.getElementById('pay-queue-foot').textContent = '0 bills';
+          return;
+        }
+        var html = '';
+        queue.forEach(function (b) {
+          var stateClass = {PAYMENT_READY:'bs-payment',PARTIALLY_PAID:'bs-partial'}[b.nBillState] || '';
+          var due = parseFloat(b.nPendingAmount || b.nGrandTotal) || 0;
+          html += '<tr style="cursor:pointer" onclick="openPayPanel(' + b.nId + ',this)">'
+            + '<td class="bill-no">' + esc(b.vBillNumber) + '</td>'
+            + '<td>' + esc(b.vCustomerName || '—') + '</td>'
+            + '<td class="amt-col">' + fmt(b.nGrandTotal) + '</td>'
+            + '<td class="paid-amt">' + fmt(b.nAmountPaid || 0) + '</td>'
+            + '<td style="color:var(--err);font-weight:bold">' + fmt(due) + '</td>'
+            + '<td><span class="bs ' + stateClass + '">' + esc(b.nBillState === 'BILLING' && b.nVerificationStatus === 'REJECTED' ? 'VER.REJECTED' : b.nBillState) + '</span></td>'  // [FIX-2026-06-11]
+            + '<td>' + timeAgo(b.dCreatedAt) + '</td>'
+            + '</tr>';
+        });
+        tbody.innerHTML = html;
+        var foot = document.getElementById('pay-queue-foot');
+        if (foot) foot.textContent = queue.length + ' bill(s)';
+      });
   }
 
-  /* ── Utility ──────────────────────────────────────────────────────────────── */
-  function setEl(id, val) {
-    var el = document.getElementById(id);
-    if (el) el.textContent = val;
+  var _payBillId = 0, _payGrandTotal = 0, _payAlreadyPaid = 0, _payMode = '', _payFilter = '';
+
+  window.openPayPanel = function(billId, row) {
+    _payBillId = billId;
+    _payMode   = 'CASH';
+    // Highlight Cash button by default
+    document.querySelectorAll('.pay-mode-btn').forEach(function(b){b.classList.remove('active');});
+    var cashBtn = document.querySelector('.pay-mode-btn[data-mode="CASH"]');
+    if (cashBtn) cashBtn.classList.add('active');
+    var txnRow = document.getElementById('pay-txn-row'); if(txnRow) txnRow.style.display='none';
+    var rows = document.querySelectorAll('#pay-queue-tbody tr');
+    rows.forEach(function(r) { r.classList.remove('row-sel'); });
+    if (row) row.classList.add('row-sel');
+
+    apiFetch('view', { billId: billId }, 'GET')
+      .then(function(res) {
+        if (!res || !res.success) { toast('Failed to load bill', 'err'); return; }
+        var bill  = res.data.bill  || {};
+        var items = res.data.items || [];
+        _payGrandTotal  = parseFloat(bill.nGrandTotal)   || 0;
+        _payAlreadyPaid = parseFloat(bill.nAmountPaid)   || 0;
+        var pending = parseFloat(bill.nPendingAmount) || (_payGrandTotal - _payAlreadyPaid);
+        setEl('pay-bill-no',      bill.vBillNumber   || 'N/A');
+        setEl('pay-customer',     bill.vCustomerName || 'Walk-in');
+        setEl('pay-grand-total',  fmt(_payGrandTotal));
+        setEl('pay-already-paid', fmt(_payAlreadyPaid));
+        setEl('pay-pending',      fmt(pending));
+        var iHtml = items.map(function(it) {
+          return '<div class="pay-item-row"><span>' + esc(it.vDrugName || it.drug_name || '?') + ' x' + (it.nQty||0) + '</span><span>Rs.' + fmt(it.nLineTotal||0) + '</span></div>';
+        }).join('');
+        setEl('pay-items-list', iHtml);
+        var amtEl = document.getElementById('pay-amount');
+        if (amtEl) { amtEl.value = pending.toFixed(2); onPayAmountChange(); }
+        var panel = document.getElementById('pay-collect-panel');
+        if (panel) panel.style.display = 'block';
+      });
   }
 
-  /* ── Keyboard shortcuts ───────────────────────────────────────────────────── */
-  document.addEventListener('keydown', function (e) {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-    if (e.key === 'F2') { e.preventDefault(); showScreen('pos', document.getElementById('tab-pos')); setTimeout(function () { var inp = document.getElementById('drug-search-input'); if (inp) inp.focus(); }, 100); }
-    if (e.key === 'F4') { e.preventDefault(); holdBill(); }
-    if (e.key === 'F9') { e.preventDefault(); proceedToPayment(); }
-    if (e.key === 'Escape') { var drop = document.getElementById('search-drop'); if (drop) drop.style.display = 'none'; }
-  });
+  window.closePayPanel = function() {
+    _payBillId = 0; _payMode = '';
+    var panel = document.getElementById('pay-collect-panel');
+    if (panel) panel.style.display = 'none';
+    document.querySelectorAll('#pay-queue-tbody tr').forEach(function(r) { r.classList.remove('row-sel'); });
+  }
 
-  /* ── Close search dropdown on outside click ───────────────────────────────── */
-  document.addEventListener('click', function (e) {
-    if (!e.target.closest('.pos-search-wrap')) {
-      var d = document.getElementById('search-drop');
-      if (d) d.style.display = 'none';
+  window.selectPayMode = function(mode, el) {
+    _payMode = mode;
+    document.querySelectorAll('.pay-mode-btn').forEach(function(b) { b.classList.remove('active'); });
+    if (el) el.classList.add('active');
+    var row = document.getElementById('pay-txn-row');
+    if (row) row.style.display = (mode && mode !== 'CASH') ? 'flex' : 'none';
+  }
+
+  window.onPayAmountChange = function() {
+    var amtEl    = document.getElementById('pay-amount');
+    var chgEl    = document.getElementById('pay-change');
+    var chgRow   = document.getElementById('pay-change-row');
+    if (!amtEl) return;
+    var entered  = parseFloat(amtEl.value) || 0;
+    var pending  = _payGrandTotal - _payAlreadyPaid;
+    var change   = entered - pending;
+    if (chgRow)  chgRow.style.display  = change > 0.005 ? 'block' : 'none';
+    if (chgEl)   chgEl.textContent     = change > 0.005 ? fmt(change) : '';
+    // Highlight amount input — green if exact/over, red if under
+    amtEl.style.borderColor = entered <= 0 ? '' : (entered >= pending ? 'var(--ok)' : 'var(--err)');
+  }
+
+  window.setPayAmount = function(type) {
+    var amtEl = document.getElementById('pay-amount');
+    if (!amtEl) return;
+    var pending = _payGrandTotal - _payAlreadyPaid;
+    if (type === 'full')  amtEl.value = pending.toFixed(2);
+    if (type === 'half')  amtEl.value = (pending / 2).toFixed(2);
+    if (type === 'round') amtEl.value = Math.ceil(pending).toFixed(2);
+    onPayAmountChange();
+  }
+
+  window.payFilterClick = function(filter, el) {
+    _payFilter = (_payFilter === filter) ? '' : filter;
+    document.querySelectorAll('.pay-filter-btn').forEach(function(b) { b.classList.remove('active'); });
+    if (_payFilter && el) el.classList.add('active');
+    loadPaymentQueue();
+  }
+
+  window.submitPayment = function() {
+    if (!_payBillId) { toast('Select a bill first', 'err'); return; }
+    if (!_payMode)   { toast('Select a payment mode', 'err'); return; }
+    var amtEl = document.getElementById('pay-amount');
+    var refEl = document.getElementById('pay-txn-ref');
+    var amount = parseFloat((amtEl && amtEl.value) || 0);
+    if (amount <= 0) { toast('Enter a valid amount', 'err'); return; }
+    var capturedBillId = _payBillId;
+
+    var payload = {
+      billId:          capturedBillId,
+      paymentMode:     _payMode,
+      amount:          amount,
+      referenceNumber: (refEl && refEl.value.trim()) || '',
+      notes:           ''
+    };
+
+    apiFetch('collectPayment', payload, 'POST')
+      .then(function(res) {
+        if (!res || !res.success) {
+          toast((res && res.errors && res.errors[0]) || 'Payment failed', 'err');
+          return;
+        }
+        var state      = res.data && res.data.billState;
+        var changeAmt  = parseFloat((res.data && res.data.changeAmount) || 0);
+        var pending    = parseFloat((res.data && res.data.pendingAmount) || 0);
+
+        if (state === 'IN_DELIVERY' || state === 'PAID') {
+          // Show change prominently if overpaid with cash
+          if (changeAmt > 0.005) {
+            toast('✅ Paid! Return change: ' + fmt(changeAmt), 'ok', 5000);
+          } else {
+            toast('✅ Payment complete!');
+          }
+          closePayPanel();
+          loadPaymentQueue();
+          pcConfirm('Payment recorded. Print receipt?', function() { window.open(BASE_URL + '/billing/printReceipt?billId=' + capturedBillId, '_blank'); });
+        } else if (state === 'PARTIALLY_PAID') {
+          toast('Partial payment recorded. Balance due: ' + fmt(pending));
+          openPayPanel(capturedBillId, null);
+          loadPaymentQueue();
+          pcConfirm('Partial payment recorded. Print interim receipt?', function() { window.open(BASE_URL + '/billing/printReceipt?billId=' + capturedBillId, '_blank'); });
+        } else {
+          toast('Payment recorded');
+          closePayPanel();
+          loadPaymentQueue();
+        }
+      });
+  }
+
+  window.loadPayHistory = function(billId) {
+    apiFetch('paymentHistory', { billId: billId }, 'GET')
+      .then(function(res) {
+        if (!res || !res.success) return;
+        var payments = res.data.payments || [];
+        var html = payments.map(function(p) {
+          return '<div class="pay-hist-row"><span>' + esc(p.nPaymentMode) + '</span>'
+            + '<span>' + fmt(p.nAmountPaid) + '</span>'
+            + '<span>' + timeAgo(p.dCreatedAt) + '</span></div>';
+        }).join('');
+        setEl('pay-history-list', html || '<em>No payments yet</em>');
+      });
+  }
+
+
+  /* ── Keyboard shortcuts ─────────────────────────────────────────────────
+     F1  = Dashboard       F2 = Search drugs (POS) / Go to POS
+     F3  = Payment queue   F4 = Hold screen
+     F5  = Delivery        F6 = Verify queue
+     F9  = Proceed to Payment (when on POS)
+     Ctrl+S = Save Draft   Esc = Save draft + go to dashboard
+     Enter  = Confirm payment (in pay panel)                              */
+  document.addEventListener('keydown', function(e) {
+    // Ignore when typing in an input (except Escape)
+    if (['INPUT','TEXTAREA','SELECT'].indexOf(e.target.tagName) >= 0) {
+      if (e.key === 'Escape') {
+        // Close search dropdown  [FIX-2026-06-11-M]
+        var sd = document.getElementById('search-drop');
+        if (sd && sd.style.display !== 'none') { sd.style.display = 'none'; e.target.blur(); return; }
+        window.closePayPanel && window.closePayPanel();
+        window.closeRejectPanel && window.closeRejectPanel();
+        // If drug search input — just close dropdown
+        if (e.target.id === 'drug-search-input') { e.target.blur(); return; }
+      }
+      return;
+    }
+    switch(e.key) {
+      case 'F1': e.preventDefault(); window.showScreen('dashboard', document.getElementById('tab-dashboard')); break;
+      case 'F2':
+        e.preventDefault();
+        // [FIX-2026-06-11-M] If already on POS → focus search; else navigate to POS
+        var posScreen2 = document.getElementById('screen-pos');
+        if (posScreen2 && posScreen2.classList.contains('active')) {
+          var si = document.getElementById('drug-search-input');
+          if (si) { si.focus(); si.select(); }
+        } else {
+          window.showScreen('pos', document.getElementById('tab-pos'));
+          setTimeout(function(){ var si=document.getElementById('drug-search-input'); if(si) si.focus(); }, 150);
+        }
+        break;
+      case 'F3': e.preventDefault(); window.showScreen('payment',   document.getElementById('tab-payment'));   break;
+      case 'F4': e.preventDefault(); window.showScreen('hold',      document.getElementById('tab-hold'));      break;
+      case 'F5': e.preventDefault(); window.showScreen('delivery',  document.getElementById('tab-delivery')); break;
+      case 'F6': e.preventDefault(); window.showScreen('verify',    document.getElementById('tab-verify'));    break;
+      case 's':
+      case 'S':
+        if (e.ctrlKey) {
+          e.preventDefault();
+          var posScreen = document.getElementById('screen-pos');
+          if (posScreen && posScreen.classList.contains('active')) window.saveDraft();
+        }
+        break;
+      case 'F9':
+        e.preventDefault();
+        // In POS screen with active bill → proceed to payment; else open POS tab
+        var posScreen = document.getElementById('screen-pos');
+        if (posScreen && posScreen.style.display !== 'none' &&
+            typeof window.proceedToPayment === 'function') {
+          window.proceedToPayment();
+        } else {
+          window.showScreen('pos', document.getElementById('tab-pos'));
+        }
+        break;
+      case 'Escape':
+        e.preventDefault();
+        // Close panels/dropdowns first  [FIX-2026-06-11-O]
+        window.closePayPanel && window.closePayPanel();
+        window.closeRejectPanel && window.closeRejectPanel();
+        var sd = document.getElementById('search-drop');
+        if (sd && sd.style.display !== 'none') { sd.style.display = 'none'; break; }
+        var posActive = document.getElementById('screen-pos');
+        if (!posActive || !posActive.classList.contains('active')) break;
+        if (_cart.length === 0) {
+          // Empty cart — just go to dashboard
+          window.showScreen('dashboard', document.getElementById('tab-dashboard'));
+          break;
+        }
+        if (_cartDirty) {
+          // Unsaved changes — ask user what to do
+          window.showSavePrompt();
+        } else {
+          // Cart clean — go to dashboard
+          window.showScreen('dashboard', document.getElementById('tab-dashboard'));
+        }
+        break;
+      case 'Enter':
+        var panel = document.getElementById('pay-collect-panel');
+        if (panel && panel.style.display !== 'none') {
+          e.preventDefault();
+          window.submitPayment && window.submitPayment();
+        }
+        break;
     }
   });
 
-  /* ── Init ─────────────────────────────────────────────────────────────────── */
-  // Init after DOM is fully ready
+})(); // end IIFE
+
+/* ── Boot ─── runs after IIFE, DOM is already ready (script at bottom) ── */
+(function bootBilling() {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() {
-      showScreen('<?= $initScreen ?>', document.getElementById('tab-<?= $initScreen ?>'));
-    });
-  } else {
-    showScreen('<?= $initScreen ?>', document.getElementById('tab-<?= $initScreen ?>'));
+    document.addEventListener('DOMContentLoaded', bootBilling);
+    return;
   }
-
-}());
+  var tab = document.getElementById('tab-dashboard');
+  if (typeof window.showScreen === 'function') {
+    window.showScreen('dashboard', tab);
+  }
+})();
 </script>
-
 <?php
 $content = ob_get_clean();
 require ROOT_PATH . '/Views/layouts/main.php';

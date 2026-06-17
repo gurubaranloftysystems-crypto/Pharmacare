@@ -1,7 +1,12 @@
 <?php // app/Views/auth/login.php
 $clinicName = htmlspecialchars(\App\Core\Config::get('CLINIC_NAME') ?? 'PharmaCare');
 $error      = htmlspecialchars($error ?? '');
-$baseUrl    = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '/\\');
+// Build base URL robustly: strip everything from /pharmacy/ onwards
+$_reqUri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';
+$_pharmaPos = strpos($_reqUri, '/pharmacy/');
+$baseUrl    = $_pharmaPos !== false
+    ? rtrim(substr($_reqUri, 0, $_pharmaPos), '/')
+    : rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '/\\');
 $scheme     = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $slug       = $_SESSION['tenant_slug'] ?? '';
 $actionUrl  = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $baseUrl . '/pharmacy/' . $slug . '/login';

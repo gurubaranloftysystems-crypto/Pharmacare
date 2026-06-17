@@ -613,4 +613,104 @@ class BillingRepository extends Repository
 
         return $counts;
     }
+    // ══════════════════════════════════════════════════════════════════════════
+    // PAYMENT QUEUE & STATUS METHODS
+    // ══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Bills ready for payment collection (PAYMENT_READY or PARTIALLY_PAID).
+     * Used by paymentQueue endpoint.
+     */
+    public function getPaymentQueue(int $page = 1, int $perPage = 25): array
+    {
+        $offset = ($page - 1) * $perPage;
+
+        // Total count
+        $countRows = $this->fetchAll(
+            "SELECT COUNT(*) AS cnt FROM tbl_bills
+             WHERE  nTenantId = ? AND nStatus = 1
+               AND  nBillState IN ('PAYMENT_READY','PARTIALLY_PAID','VERIFIED')",
+            [$this->tenantId]
+        );
+        $total = (int) ($countRows[0]['cnt'] ?? 0);
+
+        // Data rows
+        $data = $this->fetchAll(
+            "SELECT nId, vBillNumber, nCounterId, vCustomerName, vCustomerPhone,
+                    nBillState, nPaymentStatus, nVerificationStatus,
+                    nSubTotal, nDiscountAmount, nTaxableAmount,
+                    nGstAmount, nGrandTotal, nAmountPaid, nPendingAmount,
+                    dCreatedAt
+             FROM   tbl_bills
+             WHERE  nTenantId = ? AND nStatus = 1
+               AND  nBillState IN ('PAYMENT_READY','PARTIALLY_PAID','VERIFIED')
+             ORDER  BY dCreatedAt ASC
+             LIMIT  {$perPage} OFFSET {$offset}",
+            [$this->tenantId]
+        );
+        return [
+            'data'     => $data,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $perPage,
+        ];
+    }
+
+    /**
+     * Update nPaymentStatus on a bill.
+     */
+    public function updatePaymentStatus(int $billId, string $status): void
+    {
+        $allowed = ['UNPAID', 'PARTIALLY_PAID', 'PAID'];
+        if (!in_array($status, $allowed, true)) {
+            throw new \InvalidArgumentException("Invalid payment status: {$status}");
+        }
+        $this->update(
+            "UPDATE tbl_bills SET nPaymentStatus = ? WHERE nId = ? AND nTenantId = ?",
+            [$status, $billId, $this->tenantId]
+        );
+    }
+
+    /**
+     * Deduct quantity from a batch after payment.
+     * Uses nClinicId from session — no hardcode.
+     */
+    public function deductBatchStock(int $batchId, float $qty): void
+    {
+        $clinicId = (int) ($_SESSION['clinic_id'] ?? $_SESSION['tenant_id'] ?? 1);
+        $this->update(
+            "UPDATE tbl_batches
+             SET    nQtyAvailable = GREATEST(0, nQtyAvailable - ?),
+                    nQtySold      = nQtySold + ?
+             WHERE  nId = ? AND nClinicId = ?",
+            [$qty, $qty, $batchId, $clinicId]
+        );
+    }
+
+    /**
+     * Patch customer name/phone/notes on an existing bill.
+     */
+    public function updateCustomerInfo(
+        int     $billId,
+        ?string $custName  = null,
+        ?string $custPhone = null,
+        ?string $notes     = null,
+        ?int    $custId    = null
+    ): void {
+        $sets   = [];
+        $params = [];
+        if ($custName  !== null) { $sets[] = 'vCustomerName = ?';  $params[] = $custName; }
+        if ($custPhone !== null) { $sets[] = 'vCustomerPhone = ?'; $params[] = $custPhone; }
+        if ($notes     !== null) { $sets[] = 'vNotes = ?';         $params[] = $notes; }
+        if ($custId    !== null) { $sets[] = 'nCustomerId = ?';    $params[] = $custId; }
+        if (empty($sets)) return;
+        $params[] = $billId;
+        $params[] = $this->tenantId;
+        $this->update(
+            'UPDATE tbl_bills SET ' . implode(', ', $sets) . ' WHERE nId = ? AND nTenantId = ?',
+            $params
+        );
+    }
+
+
 }

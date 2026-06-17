@@ -103,6 +103,20 @@ class DrugRepository
 
     // ── Single record ─────────────────────────────────────────────────────────
 
+    /**
+     * Look up a drug by its scanned barcode/GTIN — exact match, used by the
+     * billing/purchase scan handlers (a 1D scan, or the GTIN/AI-01 portion
+     * of a parsed 2D GS1 DataMatrix code).
+     */
+    public function findByBarcode(string $barcode, int $clinicId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM tbl_drugs WHERE vBarcode = ? AND nClinicId = ? AND nStatus != 3 LIMIT 1"
+        );
+        $stmt->execute([$barcode, $clinicId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
     public function findById(int $id, int $clinicId): ?array
     {
         $stmt = $this->pdo->prepare(
@@ -122,6 +136,7 @@ class DrugRepository
                  vSchedule, vDosageForm, vStrength, vPackSize,
                  nMRP, nPurchaseRate, nSellingPrice, nGstPct,
                  vHsnCode, vDrugLicenceNo, dMfgDate,
+                 vBarcode, vBarcodeType,
                  nReorderLevel, nIsNarcotic, nColdChain, nDpcoControlled,
                  nCreatedBy)
             VALUES
@@ -129,6 +144,7 @@ class DrugRepository
                  :vSchedule, :vDosageForm, :vStrength, :vPackSize,
                  :nMRP, :nPurchaseRate, :nSellingPrice, :nGstPct,
                  :vHsnCode, :vDrugLicenceNo, :dMfgDate,
+                 :vBarcode, :vBarcodeType,
                  :nReorderLevel, :nIsNarcotic, :nColdChain, :nDpcoControlled,
                  :nCreatedBy)
         ";
@@ -151,6 +167,8 @@ class DrugRepository
             ':vHsnCode'        => $data['vHsnCode']        ?? null,
             ':vDrugLicenceNo'  => $data['vDrugLicenceNo']  ?? null,
             ':dMfgDate'        => $data['dMfgDate']        ?? null,
+            ':vBarcode'        => $data['vBarcode']        ?? null,
+            ':vBarcodeType'    => $data['vBarcodeType']    ?? null,
             ':nReorderLevel'   => $data['nReorderLevel']   ?? 10,
             ':nIsNarcotic'     => $data['nIsNarcotic']     ?? 0,
             ':nColdChain'      => $data['nColdChain']      ?? 0,
@@ -179,6 +197,8 @@ class DrugRepository
                 vHsnCode        = :vHsnCode,
                 vDrugLicenceNo  = :vDrugLicenceNo,
                 dMfgDate        = :dMfgDate,
+                vBarcode        = :vBarcode,
+                vBarcodeType    = :vBarcodeType,
                 nReorderLevel   = :nReorderLevel,
                 nIsNarcotic     = :nIsNarcotic,
                 nColdChain      = :nColdChain,
@@ -204,6 +224,8 @@ class DrugRepository
             ':vHsnCode'        => $data['vHsnCode']        ?? null,
             ':vDrugLicenceNo'  => $data['vDrugLicenceNo']  ?? null,
             ':dMfgDate'        => $data['dMfgDate']        ?? null,
+            ':vBarcode'        => $data['vBarcode']        ?? null,
+            ':vBarcodeType'    => $data['vBarcodeType']    ?? null,
             ':nReorderLevel'   => $data['nReorderLevel']   ?? 10,
             ':nIsNarcotic'     => $data['nIsNarcotic']     ?? 0,
             ':nColdChain'      => $data['nColdChain']      ?? 0,
@@ -340,12 +362,16 @@ class DrugRepository
      */
     public function searchForBilling(string $q, int $clinicId, int $limit = 10): array
     {
-        $limit  = max(1, min($limit, 25));
-        $like   = '%' . $q . '%';
+        $limit = max(1, min($limit, 25));
+        $like  = '%' . $q . '%';
 
-        // Uses LIKE instead of FULLTEXT so short terms (2+ chars) work without
-        // needing a FULLTEXT index or ft_min_word_len configuration.
-        // FEFO batch: LEFT JOIN to the earliest non-expired in-stock batch.
+        // Fixes applied (verified against tbl_batches SHOW COLUMNS 13-Jun-2026):
+        //   vBatchNo       — actual column name (NOT vBatchNumber)
+        //   nMrp           — actual column name (NOT nMRP)
+        //   b.nClinicId=?  — join on session clinic, NOT d.nClinicId,
+        //                    because some drugs have nClinicId=0 but their
+        //                    batches are correctly under nClinicId=1
+        //   d.nId != 11    — exclude __MANUAL_ENTRY__ from search results
         $sql = "
             SELECT
                 d.nId            AS drug_id,
@@ -357,14 +383,14 @@ class DrugRepository
                 d.nGstPct        AS gst_pct,
                 d.vHsnCode       AS hsn_code,
                 b.nId            AS batch_id,
-                b.vBatchNumber   AS batch_number,
+                b.vBatchNo       AS batch_number,
                 b.dExpiryDate    AS expiry_date,
-                b.nMRP           AS mrp,
+                b.nMrp           AS mrp,
                 b.nSellingPrice  AS selling_price,
                 b.nQtyAvailable  AS qty_available
             FROM tbl_drugs d
             LEFT JOIN tbl_batches b
-                ON  b.nClinicId     = d.nClinicId
+                ON  b.nClinicId     = ?
                 AND b.nDrugId       = d.nId
                 AND b.nStatus       = 1
                 AND b.nQtyAvailable > 0
@@ -372,27 +398,30 @@ class DrugRepository
                 AND b.nId = (
                     SELECT b2.nId FROM tbl_batches b2
                     WHERE  b2.nDrugId       = d.nId
-                      AND  b2.nClinicId     = d.nClinicId
+                      AND  b2.nClinicId     = ?
                       AND  b2.nStatus       = 1
                       AND  b2.nQtyAvailable > 0
                       AND  b2.dExpiryDate   > CURDATE()
                     ORDER  BY b2.dExpiryDate ASC
                     LIMIT  1
                 )
-            WHERE d.nClinicId = ?
-              AND d.nStatus   = 1
+            WHERE d.nStatus != 3
+              AND d.nId     != 11
               AND (
                     d.vGenericName  LIKE ?
                  OR d.vBrandName    LIKE ?
                  OR d.vComposition  LIKE ?
                  OR d.vStrength     LIKE ?
               )
-            ORDER BY d.vGenericName ASC
+            ORDER BY
+                CASE WHEN b.nId IS NOT NULL THEN 0 ELSE 1 END,
+                d.vGenericName ASC
             LIMIT {$limit}
         ";
+        // params: clinicId (outer join), clinicId (subquery), like × 4
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([$clinicId, $like, $like, $like, $like]);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        $stmt->execute([$clinicId, $clinicId, $like, $like, $like, $like]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
 }

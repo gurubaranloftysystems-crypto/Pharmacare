@@ -66,9 +66,22 @@ class BillLockService
     }
 
     /**
+     * Determine the state to revert a HELD bill to.
+     * Bills with a non-zero total have items → BILLING.
+     * Empty bills (grand total = 0) go to DRAFT.
+     */
+    private function revertState(array $bill): string
+    {
+        $grandTotal = (float) ($bill['nGrandTotal'] ?? 0);
+        return $grandTotal > 0 ? 'BILLING' : 'DRAFT';
+    }
+
+    /**
      * Unlock a bill (release from HELD state)
-     * Original operator or manager can unlock
-     * @return array ['success' => bool, 'errors' => [], 'warnings' => []]
+     * Original operator or manager can unlock.
+     * Gracefully handles bills that are HELD but have no lock record
+     * (e.g. from partial failures in older code).
+     * @return array ['success' => bool, 'bill' => array|null, 'errors' => [], 'warnings' => []]
      */
     public function unlockBill(int $billId, int $userId): array
     {
@@ -79,67 +92,67 @@ class BillLockService
                 throw new NotFoundException("Bill not found.");
             }
 
-            // Check if locked
-            if (!$this->lockRepo->isLocked($billId)) {
-                throw new ValidationException(
-                    "Bill is not locked.",
-                    ["Bill is not locked."]
-                );
+            $hasLock = $this->lockRepo->isLocked($billId);
+
+            if ($hasLock) {
+                // Check ownership
+                if (!$this->canRetrieveLocked($billId, $userId)) {
+                    throw new ForbiddenException(
+                        "Only original operator or manager can unlock this bill."
+                    );
+                }
+                // Release lock record
+                $this->lockRepo->unlock($billId, $userId);
             }
+            // If no lock record exists (orphaned HELD bill), allow retrieval silently.
 
-            // Get lock info
-            $lockInfo = $this->lockRepo->getLockedInfo($billId);
+            // Revert bill state: BILLING if has items, else DRAFT
+            $revertTo = $this->revertState($bill);
+            $this->billRepo->updateBillState($billId, $revertTo);
 
-            // Check if original operator or manager
-            if (!$this->canRetrieveLocked($billId, $userId)) {
-                throw new ForbiddenException(
-                    "Only original operator or manager can unlock this bill."
-                );
-            }
-
-            // Revert bill state from HELD to previous state (or DRAFT)
-            $this->billRepo->updateBillState($billId, 'DRAFT');
-
-            // Release lock
-            $this->lockRepo->unlock($billId, $userId);
+            // Reload bill after state change
+            $updatedBill = $this->billRepo->getById($billId);
 
             return [
-                'success' => true,
-                'errors' => [],
-                'warnings' => [],
+                'success'  => true,
+                'bill'     => $updatedBill,
+                'errors'   => [],
+                'warnings' => $hasLock ? [] : ['Bill had no lock record — retrieved as orphaned HELD bill.'],
             ];
-        } catch (ValidationException | NotFoundException | ForbiddenException $e) {
+        } catch (NotFoundException | ForbiddenException $e) {
             return [
-                'success' => false,
-                'errors' => [$e->getMessage()],
+                'success'  => false,
+                'bill'     => null,
+                'errors'   => [$e->getMessage()],
                 'warnings' => [],
             ];
         }
     }
 
     /**
-     * Check if a user can retrieve a locked bill
-     * Original operator can retrieve
-     * Manager can override (checked by controller)
+     * Check if a user can retrieve a locked bill.
+     * Returns true when: (a) no lock record exists, or (b) user is the original locker.
+     * Manager override is checked separately in the controller.
      * @return bool
      */
     public function canRetrieveLocked(int $billId, int $userId): bool
     {
         $lockedBy = $this->lockRepo->getLockedBy($billId);
-        
-        // Original operator can retrieve
-        if ($lockedBy === $userId) {
+
+        // No lock record → bill is orphaned-HELD; anyone can retrieve
+        if ($lockedBy === null) {
             return true;
         }
 
-        // Manager override checked in controller with permission
-        return false;
+        // Original operator can retrieve
+        return $lockedBy === $userId;
     }
 
     /**
-     * Manager override - unlock bill with audit logging
-     * Should only be called after permission check in controller
-     * @return array ['success' => bool, 'errors' => [], 'warnings' => []]
+     * Manager override - unlock bill with audit logging.
+     * Gracefully handles bills with no lock record.
+     * Should only be called after permission check in controller.
+     * @return array ['success' => bool, 'bill' => array|null, 'errors' => [], 'warnings' => []]
      */
     public function overrideLock(int $billId, int $managerId): array
     {
@@ -150,29 +163,29 @@ class BillLockService
                 throw new NotFoundException("Bill not found.");
             }
 
-            // Check if locked
-            if (!$this->lockRepo->isLocked($billId)) {
-                throw new ValidationException(
-                    "Bill is not locked.",
-                    ["Bill is not locked."]
-                );
+            $hasLock = $this->lockRepo->isLocked($billId);
+            if ($hasLock) {
+                // Release lock by manager
+                $this->lockRepo->releaseLockByManager($billId, $managerId);
             }
 
             // Revert bill state
-            $this->billRepo->updateBillState($billId, 'DRAFT');
+            $revertTo = $this->revertState($bill);
+            $this->billRepo->updateBillState($billId, $revertTo);
 
-            // Release lock by manager
-            $this->lockRepo->releaseLockByManager($billId, $managerId);
+            $updatedBill = $this->billRepo->getById($billId);
 
             return [
-                'success' => true,
-                'errors' => [],
+                'success'  => true,
+                'bill'     => $updatedBill,
+                'errors'   => [],
                 'warnings' => ["Manager override: Bill unlocked by manager $managerId"],
             ];
-        } catch (ValidationException | NotFoundException $e) {
+        } catch (NotFoundException $e) {
             return [
-                'success' => false,
-                'errors' => [$e->getMessage()],
+                'success'  => false,
+                'bill'     => null,
+                'errors'   => [$e->getMessage()],
                 'warnings' => [],
             ];
         }

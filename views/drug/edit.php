@@ -119,6 +119,31 @@ ob_start();
       </div>
     </div>
 
+    <!-- Row 1b: Barcode / GTIN (scan with a barcode reader, or type manually) -->
+    <div class="frow fg">
+      <div class="fg-0">
+        <label class="fl" for="vBarcode">Barcode / GTIN</label>
+        <input type="text" id="vBarcode" name="vBarcode" class="fi"
+               maxlength="64" placeholder="Scan with barcode reader or type the code"
+               autocomplete="off"
+               value="<?= htmlspecialchars($drug['vBarcode'] ?? '') ?>">
+        <div class="fi-hint">Scan the pack's barcode (1D EAN/UPC) or 2D GS1 DataMatrix — the GTIN portion is captured here and used to find this drug instantly at billing/purchase.</div>
+      </div>
+      <div class="fg-0">
+        <label class="fl" for="vBarcodeType">Barcode Type</label>
+        <?php $bt = $drug['vBarcodeType'] ?? ''; ?>
+        <select id="vBarcodeType" name="vBarcodeType" class="fi fsel">
+          <option value="" <?= $bt === '' ? 'selected' : '' ?>>— Auto-detect on scan —</option>
+          <option value="EAN13" <?= $bt === 'EAN13' ? 'selected' : '' ?>>EAN-13</option>
+          <option value="UPC" <?= $bt === 'UPC' ? 'selected' : '' ?>>UPC</option>
+          <option value="CODE128" <?= $bt === 'CODE128' ? 'selected' : '' ?>>Code128</option>
+          <option value="GS1_DATAMATRIX" <?= $bt === 'GS1_DATAMATRIX' ? 'selected' : '' ?>>GS1 DataMatrix (2D)</option>
+          <option value="QR" <?= $bt === 'QR' ? 'selected' : '' ?>>QR Code</option>
+          <option value="OTHER" <?= $bt === 'OTHER' ? 'selected' : '' ?>>Other</option>
+        </select>
+      </div>
+    </div>
+
     <!-- Row 2: Drug Licence (conditional) | Reorder Level (always) -->
     <div class="frow fg">
       <div class="fg-0" id="lic-grp" style="display:none">
@@ -221,6 +246,29 @@ ob_start();
   }
   document.getElementById('vSchedule').addEventListener('change', scheduleChange);
   scheduleChange(); // apply on load
+
+  /* Barcode field — auto-detect a 2D GS1 DataMatrix scan and pull out the
+     GTIN (AI 01) for storage/lookup; flags the symbology type. Mirrors
+     the same logic in create.php. */
+  function parseGs1Gtin(raw) {
+    var s = String(raw).replace(/\x1D/g, '');
+    var m = s.match(/^01(\d{14})/) || s.match(/\(01\)(\d{14})/);
+    return m ? m[1] : null;
+  }
+  function barcodeChange() {
+    var f = document.getElementById('vBarcode');
+    var t = document.getElementById('vBarcodeType');
+    var raw = f.value.trim();
+    if (!raw) return;
+    var gtin = parseGs1Gtin(raw);
+    if (gtin) {
+      f.value = gtin;
+      if (!t.value) t.value = 'GS1_DATAMATRIX';
+    } else if (!t.value) {
+      t.value = raw.length === 13 ? 'EAN13' : (raw.length === 12 ? 'UPC' : 'CODE128');
+    }
+  }
+  document.getElementById('vBarcode').addEventListener('change', barcodeChange);
 
   document.getElementById('nMRP').addEventListener('blur', function () {
     if (!this.value || parseFloat(this.value) <= 0) showErr('MRP must be greater than zero.');

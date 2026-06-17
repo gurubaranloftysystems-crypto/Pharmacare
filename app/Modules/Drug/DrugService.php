@@ -114,6 +114,15 @@ class DrugService
             $data[$f] = isset($data[$f]) ? trim((string) $data[$f]) : '';
         }
 
+        // Barcode / GTIN — optional; store null when blank so the unique
+        // index (nClinicId, vBarcode) doesn't collide across drugs that
+        // haven't been barcoded yet.
+        $barcode = isset($data['vBarcode']) ? trim((string) $data['vBarcode']) : '';
+        $data['vBarcode']     = $barcode !== '' ? $barcode : null;
+        $btype                = isset($data['vBarcodeType']) ? trim((string) $data['vBarcodeType']) : '';
+        $allowedTypes         = ['EAN13','UPC','CODE128','GS1_DATAMATRIX','QR','OTHER'];
+        $data['vBarcodeType'] = in_array($btype, $allowedTypes, true) ? $btype : null;
+
         // Money / decimal fields
         foreach (['nMRP','nPurchaseRate','nSellingPrice','nGstPct'] as $f) {
             $data[$f] = isset($data[$f]) ? (float) $data[$f] : 0.00;

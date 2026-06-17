@@ -219,4 +219,43 @@ class BillItemRepository extends Repository
         );
         return (float) ($row['total'] ?? 0);
     }
+    /**
+     * Soft-delete all items for a bill (nStatus = 3).
+     * Called by resyncItems before re-inserting fresh cart items.
+     */
+    public function softDeleteByBill(int $nBillId): void
+    {
+        $this->update(
+            "UPDATE tbl_bill_items SET nStatus = 3
+             WHERE  nBillId = ? AND nTenantId = ?",
+            [$nBillId, $this->tenantId]
+        );
+    }
+
+    /**
+     * Get items with current stock qty (LEFT JOIN tbl_batches).
+     * Returns nStockQty so POS can enforce stock limits on retrieved bills.
+     */
+    public function getItemsWithStock(int $nBillId): array
+    {
+        $clinicId = (int)($_SESSION['clinic_id'] ?? $_SESSION['tenant_id'] ?? 1);
+        return $this->fetchAll(
+            "SELECT bi.nId, bi.nBillId, bi.nDrugId, bi.nBatchId,
+                    bi.vDrugName, bi.vBatchNumber, bi.dExpiryDate,
+                    bi.nQty, bi.nMrp, bi.nSellingPrice, bi.nDiscountPct,
+                    bi.nDiscountAmount, bi.nGstPct, bi.nGstAmount,
+                    bi.nLineTotal, bi.nStatus,
+                    COALESCE(b.nQtyAvailable, 0) AS nStockQty
+             FROM   tbl_bill_items bi
+             LEFT   JOIN tbl_batches b
+                    ON  b.nId       = bi.nBatchId
+                    AND b.nClinicId = ?
+                    AND b.nStatus   = 1
+             WHERE  bi.nBillId = ? AND bi.nTenantId = ? AND bi.nStatus != 3
+             ORDER  BY bi.nId ASC",
+            [$clinicId, $nBillId, $this->tenantId]
+        );
+    }
+
+
 }

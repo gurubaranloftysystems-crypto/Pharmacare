@@ -5,16 +5,18 @@ namespace App\Modules\Billing;
 
 class BillPayment
 {
-    // ─── Properties ───────────────────────────────────────────────
-    public ?int    $nPaymentId     = null;
-    public ?int    $nBillId        = null;
-    public string  $ePaymentMode   = 'cash';  // cash|card|upi|credit|cheque
-    public float   $dAmount        = 0.00;
-    public ?string $sTransactionId = null;
-    public ?string $dCreatedAt     = null;
+    // ─── Properties (aligned to tbl_bill_payments columns) ────────
+    public ?int    $nId               = null;
+    public ?int    $nBillId           = null;
+    public string  $nPaymentMode      = 'CASH';  // CASH|CARD|UPI|NEFT|CHEQUE|WALLET
+    public float   $nAmountPaid       = 0.00;
+    public ?string $vReferenceNumber  = null;
+    public ?int    $nCollectedByUser  = null;
+    public ?string $vNotes            = null;
+    public ?string $dCreatedAt        = null;
 
-    // ─── Enum definition ──────────────────────────────────────────
-    public const PAYMENT_MODES = ['cash', 'card', 'upi', 'credit', 'cheque'];
+    // ─── Enum definition (matches DB enum — uppercase) ────────────
+    public const PAYMENT_MODES = ['CASH', 'CARD', 'UPI', 'NEFT', 'CHEQUE', 'WALLET'];
 
     // ─── Constructor ──────────────────────────────────────────────
     public function __construct(array $data = [])
@@ -30,12 +32,14 @@ class BillPayment
     public function toArray(): array
     {
         return [
-            'nPaymentId'     => $this->nPaymentId,
-            'nBillId'        => $this->nBillId,
-            'ePaymentMode'   => $this->ePaymentMode,
-            'dAmount'        => $this->dAmount,
-            'sTransactionId' => $this->sTransactionId,
-            'dCreatedAt'     => $this->dCreatedAt,
+            'nId'              => $this->nId,
+            'nBillId'          => $this->nBillId,
+            'nPaymentMode'     => $this->nPaymentMode,
+            'nAmountPaid'      => $this->nAmountPaid,
+            'vReferenceNumber' => $this->vReferenceNumber,
+            'nCollectedByUser' => $this->nCollectedByUser,
+            'vNotes'           => $this->vNotes,
+            'dCreatedAt'       => $this->dCreatedAt,
         ];
     }
 
@@ -55,24 +59,24 @@ class BillPayment
             }
         }
 
-        // ePaymentMode: must be defined enum value
-        if (!in_array($this->ePaymentMode, self::PAYMENT_MODES, true)) {
-            $errors['ePaymentMode'] = 'Invalid payment mode. Allowed: '
+        // nPaymentMode: must be defined enum value (uppercase)
+        if (!in_array($this->nPaymentMode, self::PAYMENT_MODES, true)) {
+            $errors['nPaymentMode'] = 'Invalid payment mode. Allowed: '
                 . implode(', ', self::PAYMENT_MODES) . '.';
         }
 
-        // dAmount: required, strictly greater than zero
-        if (!is_numeric($this->dAmount) || (float)$this->dAmount <= 0) {
-            $errors['dAmount'] = 'Payment amount must be greater than zero.';
+        // nAmountPaid: required, strictly greater than zero
+        if (!is_numeric($this->nAmountPaid) || (float)$this->nAmountPaid <= 0) {
+            $errors['nAmountPaid'] = 'Payment amount must be greater than zero.';
         }
 
-        // sTransactionId: required for non-cash modes, max 100 chars
-        if (empty($errors['ePaymentMode']) && $this->ePaymentMode !== 'cash') {
-            if (empty(trim((string)$this->sTransactionId))) {
-                $errors['sTransactionId'] = 'Transaction ID is required for '
-                    . $this->ePaymentMode . ' payments.';
-            } elseif (strlen($this->sTransactionId) > 100) {
-                $errors['sTransactionId'] = 'Transaction ID must not exceed 100 characters.';
+        // vReferenceNumber: required for non-CASH modes, max 100 chars
+        if (empty($errors['nPaymentMode']) && $this->nPaymentMode !== 'CASH') {
+            if (empty(trim((string)$this->vReferenceNumber))) {
+                $errors['vReferenceNumber'] = 'Reference number is required for '
+                    . $this->nPaymentMode . ' payments.';
+            } elseif (strlen($this->vReferenceNumber) > 100) {
+                $errors['vReferenceNumber'] = 'Reference number must not exceed 100 characters.';
             }
         }
 
